@@ -27,7 +27,9 @@ from obsigna.receipt.types import (
 )
 
 if TYPE_CHECKING:
-    from obsigna.receipt.disclosure import DisclosureEnvelope
+    # Kept here to avoid a circular import; the model_rebuild at the end of
+    # this module resolves it at runtime for Pydantic.
+    from obsigna.receipt.disclosure import DisclosureEnvelope  # noqa: TC004
 
 
 def _utc_now_iso() -> str:

@@ -22,10 +22,11 @@ from obsigna import (
 )
 from obsigna.receipt.create import ActionInput
 from obsigna.receipt.signing import public_key_to_pem, verify_receipt
-from obsigna.receipt.types import AgentReceipt, Issuer, Outcome, Principal
+from obsigna.receipt.types import Issuer, Outcome, Principal
 
 if TYPE_CHECKING:
     from obsigna.emitters.types import Emitter
+    from obsigna.receipt.types import AgentReceipt
 
 _KEYS = generate_key_pair()
 _VERIFICATION_METHOD = "did:agent:test#key-1"

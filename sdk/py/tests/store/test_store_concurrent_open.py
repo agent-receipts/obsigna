@@ -28,16 +28,16 @@ def _journal_mode(db_path: str) -> str:
         conn.close()
 
 
-def _race_first_opens(db_path: str) -> list[BaseException]:
+def _race_first_opens(db_path: str) -> list[Exception]:
     barrier = threading.Barrier(_OPENERS)
-    errors: list[BaseException] = []
+    errors: list[Exception] = []
     lock = threading.Lock()
 
     def open_once() -> None:
         barrier.wait()
         try:
             open_store(db_path).close()
-        except BaseException as exc:
+        except Exception as exc:
             with lock:
                 errors.append(exc)
 

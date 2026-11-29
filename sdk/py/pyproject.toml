@@ -65,6 +65,14 @@ select = [
     "TCH", # type-checking imports
 ]
 
+[tool.ruff.lint.flake8-type-checking]
+# Flag every typing-only import, even when other names from the same module
+# are used at runtime. Without this, one runtime name hides the rest.
+strict = true
+# Pydantic resolves field annotations at runtime, so imports used in a model's
+# fields must stay importable at runtime.
+runtime-evaluated-base-classes = ["pydantic.BaseModel"]
+
 [tool.pyright]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"

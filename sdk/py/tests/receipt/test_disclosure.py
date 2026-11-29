@@ -9,12 +9,11 @@ from __future__ import annotations
 
 import binascii
 import json
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import pytest
 
 from obsigna.receipt.disclosure import (
-    DisclosureEnvelope,
     _encrypt_disclosure_with_seed,
     _encrypt_response_with_seed,
     decrypt_disclosure,
@@ -24,6 +23,9 @@ from obsigna.receipt.disclosure import (
     generate_forensic_key_pair,
 )
 from obsigna.receipt.hash import canonicalize
+
+if TYPE_CHECKING:
+    from obsigna.receipt.disclosure import DisclosureEnvelope
 
 # RFC 7748 §6.1 well-known X25519 test keys. Published IETF test vectors — not
 # real secrets. Verified: X25519(alicePriv, basepoint) === alicePub.

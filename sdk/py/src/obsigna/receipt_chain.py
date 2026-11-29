@@ -35,7 +35,7 @@ from obsigna.receipt.create import (
     create_receipt,
 )
 from obsigna.receipt.hash import hash_receipt
-from obsigna.receipt.signing import Signer, sign_receipt
+from obsigna.receipt.signing import sign_receipt
 from obsigna.receipt.types import (
     ISSUER_TYPE_AI_AGENT,
     Authorization,
@@ -48,6 +48,7 @@ from obsigna.receipt.types import (
 
 if TYPE_CHECKING:
     from obsigna.emitters.types import Emitter
+    from obsigna.receipt.signing import Signer
     from obsigna.receipt.types import AgentReceipt
 
 logger = logging.getLogger(__name__)

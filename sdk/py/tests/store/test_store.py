@@ -420,8 +420,6 @@ def test_tool_name_persisted() -> None:
 
 def test_migrate_tool_name_on_old_schema() -> None:
     """Opening an old DB without tool_name column triggers migration."""
-    import sqlite3
-
     conn = sqlite3.connect(":memory:")
     conn.executescript(
         """\

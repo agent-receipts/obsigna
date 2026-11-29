@@ -16,7 +16,6 @@ from obsigna.emitters import (
     EmitError,
     FileWal,
     MemoryWal,
-    Wal,
     WalDrainResult,
     WalEmitter,
 )
@@ -25,6 +24,7 @@ from tests.conftest import make_receipt
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from obsigna.emitters import Wal
     from obsigna.receipt.types import AgentReceipt
 
 

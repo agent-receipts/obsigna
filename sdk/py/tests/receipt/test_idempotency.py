@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 from pydantic import ValidationError
 
@@ -15,13 +17,15 @@ from obsigna.receipt.hash import canonicalize, hash_receipt
 from obsigna.receipt.signing import sign_receipt
 from obsigna.receipt.types import (
     Action,
-    AgentReceipt,
     Chain,
     Issuer,
     Outcome,
     Principal,
 )
 from tests.conftest import TEST_PRIVATE_KEY, TEST_PUBLIC_KEY
+
+if TYPE_CHECKING:
+    from obsigna.receipt.types import AgentReceipt
 
 
 def _build_chain_with_keys(

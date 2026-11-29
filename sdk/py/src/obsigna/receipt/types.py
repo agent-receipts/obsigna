@@ -12,7 +12,9 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 if TYPE_CHECKING:
-    from obsigna.receipt.disclosure import DisclosureEnvelope
+    # Kept here to avoid a circular import; the model_rebuild at the end of
+    # this module resolves it at runtime for Pydantic.
+    from obsigna.receipt.disclosure import DisclosureEnvelope  # noqa: TC004
 
 CONTEXT: list[str] = [
     "https://www.w3.org/ns/credentials/v2",
