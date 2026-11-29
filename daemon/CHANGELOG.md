@@ -7,9 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-11-29
+
 ### Changed
 
 - **Receipts are emitted at spec version 0.7.0 with JSON-LD context v4.** The daemon, `obsigna-mcp`, `obsigna-hook` and `obsigna-collector` now build against `obsigna.dev/sdk/go` v0.25.0 (up from v0.24.0; the collector from v0.22.0). Context v4 defines the `AgentReceiptsDaemon` term, so the daemon's `issuer.type` now expands to `ar:AgentReceiptsDaemon` instead of the W3C VC v2 catch-all IRI. The sdk/go release also brings the grounded-tier validity and scope checks (ADR-0041); nothing in the toolset calls that API yet.
+
+### Fixed
+
+- **Redaction no longer corrupts the JSON it passes through** ([#1022](https://github.com/agent-receipts/obsigna/issues/1022), [#1043](https://github.com/agent-receipts/obsigna/pull/1043)). The daemon's `Redactor.Redact` used to decode JSON into a map and re-encode it, which lost precision on integers above 2^53 and re-sorted object keys. It now walks the JSON and rewrites only the value bytes of a matched sensitive key, so JSON without sensitive keys passes through byte for byte.
+- **`obsigna-mcp` rejects malformed policy glob patterns** ([#1040](https://github.com/agent-receipts/obsigna/pull/1040)). A rule whose `tool_pattern` or `server_pattern` was not a valid glob, such as `delete[*`, used to match nothing without any warning. The engine now logs and disables such a rule when it loads the policy, as it already did for unknown actions.
 
 ### Security
 
