@@ -5,10 +5,28 @@ package crosssdk_test
 import (
 	"encoding/json"
 	"os"
-	"path/filepath"
+	"os/exec"
 	"strings"
 	"testing"
 )
+
+// groundedCorpusPath is the corpus scripts/grounded_vectors/generate.py
+// writes. Edit the generator, not the JSON.
+const groundedCorpusPath = "grounded_tier_vectors.json"
+
+// TestGroundedCorpusUpToDate fails when the committed corpus differs from what
+// its generator produces, so a hand edit to the JSON cannot drift from the
+// case definitions.
+func TestGroundedCorpusUpToDate(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("python3 is required to check the corpus against its generator: %v", err)
+	}
+	out, err := exec.Command(python, "-I", "../scripts/grounded_vectors/generate.py", "--check").CombinedOutput()
+	if err != nil {
+		t.Fatalf("grounded corpus is stale or the generator failed: %v\n%s", err, out)
+	}
+}
 
 // The grounded-tier corpus deliberately includes receipts that fail the
 // receipt schema, because spec §7.9 defines how a verifier treats them
@@ -19,7 +37,7 @@ import (
 func TestGroundedCorpusSchemaValidityFlag(t *testing.T) {
 	schema := loadSchema(t)
 
-	raw, err := os.ReadFile(filepath.Join("grounded_tier_vectors.json"))
+	raw, err := os.ReadFile(groundedCorpusPath)
 	if err != nil {
 		t.Fatalf("read corpus: %v", err)
 	}

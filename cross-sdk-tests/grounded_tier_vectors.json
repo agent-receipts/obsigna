@@ -4,7 +4,7 @@
     "clock_skew_ms": "The verifier's tolerance δ in milliseconds.",
     "receipt": "Keys risk_level, principal_id, action_timestamp and authorization: the values of credentialSubject.action.risk_level, credentialSubject.principal.id, credentialSubject.action.timestamp and credentialSubject.authorization (null means absent) on an otherwise minimal, unsigned receipt.",
     "resolver": "Either {grant}: the resolved grant, fields as in §7.9.1 with times as RFC 3339 strings and missing fields omitted, or {error}: a resolution failure.",
-    "schema_valid": "Present and false on cases whose receipt fails the receipt schema on purpose (unreadable times, empty authorization.scopes): §7.9 defines how a verifier treats them. Absent on every other case. A verifier that schema-validates first will reject these before the grounded tier runs.",
+    "schema_valid": "Present and false on cases whose receipt fails the receipt schema, with formats asserted (date-time per RFC 3339 §5.6), on purpose: unreadable times and empty authorization.scopes. §7.9 defines how a verifier treats them. Absent on every other case. A verifier that schema-validates first will reject these before the grounded tier runs.",
     "receipt_times": "Receipt times are read as RFC 3339 date-times (T/t, Z/z or a numeric offset with minutes, optional fraction, no leap second). An unreadable action.timestamp gives GRANT_VALIDITY_UNRESOLVED; an unreadable granted_at or expires_at raises no warning.",
     "expected": "{config_error: true} when the options are invalid; {checked: false} when the receipt is outside the tier; otherwise {checked: true, outcome, warnings}, where outcome null means grounded and warnings are codes in order: GRANTED_AT_DISAGREES, EXPIRES_AT_DISAGREES."
   },
