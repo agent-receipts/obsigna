@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Protocol, cast, runtime_checkable
+from typing import TYPE_CHECKING, Any, Protocol, cast, runtime_checkable
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -30,8 +30,10 @@ from obsigna.receipt.rotation import ed25519_raw_to_pem
 from obsigna.receipt.types import (
     AgentReceipt,
     Proof,
-    UnsignedAgentReceipt,
 )
+
+if TYPE_CHECKING:
+    from obsigna.receipt.types import UnsignedAgentReceipt
 
 MULTIBASE_BASE64URL = "u"
 """Multibase prefix for base64url (no padding) encoding."""
