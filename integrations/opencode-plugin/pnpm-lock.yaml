@@ -13,7 +13,7 @@ importers:
         version: 0.17.0
     devDependencies:
       '@biomejs/biome':
-        specifier: ^2.4.9
+        specifier: ^2.6.8
         version: 2.6.8
       '@opencode-ai/plugin':
         specifier: '*'
