@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Depends on `@obsigna/sdk-ts` ^0.18.0**, up from ^0.17.0. The plugin uses only the SDK's daemon emitter (`@obsigna/sdk-ts/emitter`), which 0.18.0 does not change. The daemon signs the receipts, so the protocol version they carry is set by the daemon, not by this plugin.
+
 ## [0.2.0] - 2026-06-24
 
 ### Added

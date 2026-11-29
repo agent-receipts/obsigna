@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@obsigna/sdk-ts':
-        specifier: ^0.17.0
-        version: 0.17.0
+        specifier: ^0.18.0
+        version: 0.18.0
     devDependencies:
       '@biomejs/biome':
         specifier: ^2.6.8
@@ -162,8 +162,8 @@ packages:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
 
-  '@obsigna/sdk-ts@0.17.0':
-    resolution: {integrity: sha512-n6Ufya9QloIbfUUBfwPil2EIxuI4G4nQV1oYHua2YBg0kL+JmH2RuWhyTmPpJIQlYofavKbI6AyAt7CFMoZSMg==}
+  '@obsigna/sdk-ts@0.18.0':
+    resolution: {integrity: sha512-fwjXA3rltnBFkUtnowvilbtBtW9ytjv0JrStIf2TOk96q4TZ2MhHBYnSriBBot0QOn3JgKdczb9XoJnsPPS09Q==}
     engines: {node: '>=22.11.0'}
 
   '@opencode-ai/plugin@1.19.6':
@@ -882,7 +882,7 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@obsigna/sdk-ts@0.17.0':
+  '@obsigna/sdk-ts@0.18.0':
     dependencies:
       undici: 8.12.4
       zod: 4.6.7
