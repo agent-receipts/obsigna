@@ -134,6 +134,14 @@ VECTOR_SETS: list[VectorSet] = [
         counter=_sum_len("receipts", "chains"),
     ),
     VectorSet(
+        name="grounded tier",
+        path="cross-sdk-tests/grounded_tier_vectors.json",
+        purpose="grounded-principal tier outcomes: grant validity + scope (ADR-0041)",
+        consumers="Go, Py, TS",
+        spec_versions="0.7.0",
+        counter=_sum_len("cases"),
+    ),
+    VectorSet(
         name="v0.2.0",
         path="cross-sdk-tests/v020_vectors.json",
         purpose="frozen v0.2.0 receipts + chains",
