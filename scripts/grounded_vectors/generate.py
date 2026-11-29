@@ -104,7 +104,7 @@ case("before_valid_from", "§7.9.3 case 1", receipt={"action_timestamp": "2026-0
 case("just_before_expiry", "§7.9.3", receipt={"action_timestamp": "2026-03-01T12:59:59.999Z"}, outcome=None)
 case("at_expiry", "§7.9.3 case 1", receipt={"action_timestamp": EXP}, outcome=NV)
 case("after_expiry", "§7.9.3 case 1", receipt={"action_timestamp": "2026-03-01T14:00:00Z"}, outcome=NV)
-case("no_expiry_unbounded", "§7.9.3", grant={"expires_at": None}, drop=("expires_at",),
+case("no_expiry_unbounded", "§7.9.3", drop=("expires_at",),
      receipt={"action_timestamp": "2030-01-01T00:00:00Z"}, drop_auth=("expires_at",), outcome=None)
 case("revoked_after_action", "§7.9.3 case 3",
      grant={"revocation": "revoked", "revoked_at": "2026-03-01T12:45:00Z"}, outcome=None)
@@ -232,13 +232,6 @@ case("revoked_no_expiry_before_revocation", "§7.9.3 case 3", drop=("expires_at"
 case("skew_unknown_revocation_inside_window", "§7.9.3 case 3", skew=1000,
      grant={"revocation": "unknown"}, outcome=UNR)
 case("receipt_scopes_empty", "§7.9.2 step 5", auth={"scopes": []}, outcome=None)
-
-# Drop explicit None placeholders.
-for c in cases:
-    g = c["resolver"].get("grant")
-    if g is not None:
-        for k in [k for k, v in g.items() if v is None]:
-            del g[k]
 
 # Receipts that fail the receipt schema on purpose: §7.9 defines how a
 # verifier treats them. cross-sdk-tests checks this list against the schema.

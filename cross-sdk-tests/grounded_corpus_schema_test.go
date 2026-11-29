@@ -28,6 +28,20 @@ func TestGroundedCorpusUpToDate(t *testing.T) {
 	}
 }
 
+// TestGroundedCorpusGenerator runs the generator's own unit tests, which no
+// other CI job runs. The cross-sdk-tests workflow triggers on cross-sdk-tests/**
+// changes (including the corpus) but not on scripts/grounded_vectors/** alone.
+func TestGroundedCorpusGenerator(t *testing.T) {
+	python, err := exec.LookPath("python3")
+	if err != nil {
+		t.Fatalf("python3 is required to run the corpus generator's tests: %v", err)
+	}
+	out, err := exec.Command(python, "-I", "../scripts/grounded_vectors/test_generate.py").CombinedOutput()
+	if err != nil {
+		t.Fatalf("corpus generator tests failed: %v\n%s", err, out)
+	}
+}
+
 // The grounded-tier corpus deliberately includes receipts that fail the
 // receipt schema, because spec §7.9 defines how a verifier treats them
 // (unreadable timestamps, unreadable stated grant times, empty scopes). Each

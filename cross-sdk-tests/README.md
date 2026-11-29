@@ -49,8 +49,10 @@ go run ./cmd/generate-vectors
 go run ./cmd/generate-malformed-vectors
 
 # Regenerate the grounded-tier corpus (from the repo root); edit the cases in
-# the script, not the JSON. TestGroundedCorpusUpToDate runs it with --check.
+# the script, not the JSON. TestGroundedCorpusUpToDate runs it with --check,
+# and TestGroundedCorpusGenerator runs its unit tests.
 python3 scripts/grounded_vectors/generate.py
+python3 scripts/grounded_vectors/test_generate.py
 
 # Generate Python vectors
 cd ../sdk/py && uv run python scripts/generate_vectors.py
