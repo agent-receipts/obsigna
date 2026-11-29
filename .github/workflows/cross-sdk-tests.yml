@@ -15,6 +15,9 @@ on:
       # either side changing must re-run the gate.
       - "site/src/content/docs/conformance.mdx"
       - "scripts/conformance_matrix/**"
+      # The grounded-tier corpus tests run its generator (--check) and the
+      # generator's own unit tests, so a generator-only change must re-run them.
+      - "scripts/grounded_vectors/**"
   pull_request:
     branches: [main]
     paths:
@@ -24,6 +27,7 @@ on:
       - "web-verifier/**"
       - "site/src/content/docs/conformance.mdx"
       - "scripts/conformance_matrix/**"
+      - "scripts/grounded_vectors/**"
 
 permissions:
   contents: read

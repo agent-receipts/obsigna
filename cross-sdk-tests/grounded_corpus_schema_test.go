@@ -29,8 +29,8 @@ func TestGroundedCorpusUpToDate(t *testing.T) {
 }
 
 // TestGroundedCorpusGenerator runs the generator's own unit tests, which no
-// other CI job runs. The cross-sdk-tests workflow triggers on cross-sdk-tests/**
-// changes (including the corpus) but not on scripts/grounded_vectors/** alone.
+// other CI job runs. The cross-sdk-tests workflow triggers on both
+// cross-sdk-tests/** and scripts/grounded_vectors/**.
 func TestGroundedCorpusGenerator(t *testing.T) {
 	python, err := exec.LookPath("python3")
 	if err != nil {
