@@ -47,7 +47,7 @@ function classifyTerminationStatus(
 	receipts: AgentReceipt[],
 ): ChainTerminationStatus {
 	const last = receipts[receipts.length - 1];
-	if (!last || last.credentialSubject.chain.terminal !== true) {
+	if (last?.credentialSubject.chain.terminal !== true) {
 		return "unknown";
 	}
 	return last.credentialSubject.chain.status === "interrupted"
@@ -506,7 +506,7 @@ export function verifyChain(
 
 	if (options?.requireTerminal) {
 		const lastReceipt = receipts[receipts.length - 1];
-		if (!lastReceipt || lastReceipt.credentialSubject.chain.terminal !== true) {
+		if (lastReceipt?.credentialSubject.chain.terminal !== true) {
 			return {
 				...cv,
 				valid: false,
