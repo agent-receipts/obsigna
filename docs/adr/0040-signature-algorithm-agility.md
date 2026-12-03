@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (draft). The agility mechanism under *Decision* is proposed. Of the three decisions under *Open decisions*, decisions 2 and 3 are recorded; decision 1 is still written as options only. This ADR can't be accepted until the owner has recorded an outcome for each.
+Proposed (draft). The agility mechanism under *Decision* is proposed. All three decisions under *Open decisions* are recorded (2026-12-03). The ADR can move to Accepted once it has been reviewed as a whole.
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -39,7 +39,7 @@ ADR-0015 already did the structural half of the work. `KeySource` is algorithm-a
 
 Verifiers select the signature-verification routine from `proof.type` by looking it up in an **explicit allow-list** compiled into the verifier. A `proof.type` that isn't on the list MUST fail verification. It is never skipped, ignored, or treated as "unverifiable but OK".
 
-Each allow-listed `proof.type` maps to exactly one rotation algorithm tag (`ed25519` today; the hybrid tag is named once open decision 1 is resolved). Because `proof.type` is unsigned (constraint 1), the dispatch result MUST be cross-checked against the chain's **active algorithm** (§3). A mismatch MUST fail.
+Each allow-listed `proof.type` maps to exactly one rotation algorithm tag (`ed25519` today; the hybrid tag for the RFC 10073 composite chosen in open decision 1 is named in the spec text). Because `proof.type` is unsigned (constraint 1), the dispatch result MUST be cross-checked against the chain's **active algorithm** (§3). A mismatch MUST fail.
 
 ### 2. v0.x receipts are implicitly Ed25519
 
@@ -47,7 +47,7 @@ Every receipt that predates this ADR carries `proof.type: Ed25519Signature2020` 
 
 ### 3. A cross-algorithm `key_rotated` receipt is the migration point
 
-A chain migrates by emitting a `key_rotated` receipt (ADR-0015, spec §7.3.7) where `old_algorithm: "ed25519"` and `new_algorithm` is the hybrid tag. The receipt is signed by the outgoing Ed25519 key and carries the incoming hybrid public key inline in `new_public_key`.
+A chain migrates by emitting a `key_rotated` receipt (ADR-0015, spec §7.3.7) where `old_algorithm: "ed25519"` and `new_algorithm` is the hybrid tag. The receipt is signed by the outgoing Ed25519 key and carries the incoming hybrid public key inline in `new_public_key`. RFC 10073 forbids using a composite's component keys as standalone keys, so the incoming hybrid key MUST contain a freshly generated Ed25519 component. It MUST NOT reuse the chain's outgoing Ed25519 key.
 
 A verifier maintains, alongside the active key it already tracks under §7.3.7, an **active algorithm**. It is initialised to `ed25519` and changes only when a verified rotation receipt hands over to a `new_algorithm`. Each receipt's `proof.type` MUST map to the active algorithm.
 
@@ -66,7 +66,7 @@ Extend the Alloy model in `formal/chain-invariants/` (ADR-0039). Today it abstra
 
 - adds a `Key` with an algorithm class (`Classical`, `Hybrid`) and models the active-key/active-algorithm traversal of §7.3.7;
 - adds a **quantum adversary** who *can* enlarge the signed set for `Classical` keys and cannot for `Hybrid` keys;
-- adds checks `Downgrade_Detected` (an Ed25519-only receipt after migration fails), `RotateBack_Detected`, and a stripping check whose exact form depends on open decision 1;
+- adds checks `Downgrade_Detected` (an Ed25519-only receipt after migration fails), `RotateBack_Detected`, and a stripping check (with the composite proof chosen in open decision 1, a receipt whose proof has one component removed is malformed and fails);
 - adds an expected-SAT `run` showing that **a fork before the migration point survives without an external anchor** (see *Consequences*), recorded as a machine-checked floor in the same way `truncationSurvives` is today.
 
 ### 6. Spec and repo instruction changes (follow-on, each requiring human approval)
@@ -80,7 +80,7 @@ These are recorded as options. The owner picks one per item and amends this sect
 
 ### Open decision 1: proof shape — composite proof vs W3C proof set
 
-**Option A: composite proof.** One `proof` object with one hybrid `proof.type`. `proofValue` carries both signatures in a fixed-length encoding (Ed25519 ‖ ML-DSA-65), and both MUST verify.
+**Option A: composite proof.** One `proof` object with one hybrid `proof.type`. `proofValue` carries both signatures in a fixed-length encoding, and both MUST verify.
 
 - *Pros:* A receipt is valid or invalid atomically. Stripping the PQ half produces a malformed proof, not a valid legacy one. `proof` stays an object, so the schema shape is unchanged. Verifier logic is a single dispatch target. This is the shape the IETF LAMPS composite-signature work takes.
 - *Cons:* It needs a project-defined `proof.type` name, which has weaker W3C VC ecosystem recognition than a proof set. Dropping Ed25519 later means another new type and another rotation.
@@ -97,6 +97,20 @@ These are recorded as options. The owner picks one per item and amends this sect
 *Common to both:* single-receipt verification with no chain context (`VerifyRaw`, single-receipt mode in the web verifier) can't apply the downgrade rule. The caller has to supply the expected algorithm or key.
 
 *What strip resistance buys.* Domain separation in Option A and the bound set in B′ make a stripped hybrid receipt fail on its own. That matters less than it sounds. Before Ed25519 is broken, stripping the ML-DSA half leaves a genuine receipt with a genuine Ed25519 signature, so nothing is forged. After a break, the attacker doesn't need to strip anything: they sign a new Ed25519-only receipt, or one whose bound set lists Ed25519 alone. Against that attacker, only the downgrade rule (§4), or the expected algorithm a caller supplies in single-receipt mode, protects the receipt. Strip resistance is still worth having for robustness: an incomplete hybrid receipt, for example one that passed through a tool that drops proofs it doesn't recognise, fails loudly instead of verifying as a legacy receipt. The choice in open decision 1 should be made on that basis, and not as a security control.
+
+**Decision (2026-12-03): Option A, using RFC 10073 exactly.** The hybrid proof is the composite signature `id-MLDSA65-Ed25519-SHA512` from [RFC 10073](https://datatracker.ietf.org/doc/rfc10073/) (Composite ML-DSA, Proposed Standard, November 2026), applied without changes:
+
+- Both components sign the same message representative, `M' = Prefix ‖ Label ‖ len(ctx) ‖ ctx ‖ SHA-512(M)`. `Prefix` is `"CompositeAlgorithmSignatures2025"`, `Label` is `"COMPSIG-MLDSA65-Ed25519-SHA512"`, and `M` is the receipt's canonical signing input as today (RFC 8785, with `proof` removed). This settles the sub-question above in favour of domain separation.
+- `ctx` is a fixed protocol context string, so a receipt signature can't be presented as a signature from another protocol using the same key. The exact value is pinned in the spec text.
+- `proofValue` encodes the RFC's signature value: the ML-DSA-65 signature followed by the Ed25519 signature, at fixed lengths. Verification succeeds only if both components verify.
+
+Reasons:
+
+- A published standard covers exactly this algorithm pair, with its own test vectors. Option B has no standard for receipts, and B′ would be a construction of our own.
+- `proof` stays an object, so there is no schema break, and each SDK gains one dispatch target.
+- RFC 10073 doesn't provide strong unforgeability (SUF-CMA). That doesn't matter here: a receipt's identity and chain hash exclude `proof`, so a second valid signature over the same receipt changes nothing a verifier relies on.
+
+Left to the spec text: the `proof.type` name (no W3C Data Integrity cryptosuite covers this pairing yet), the `ctx` value, the rotation algorithm tag, and the `did:key` multicodec for a composite key (ADR-0007).
 
 ### Open decision 2: TypeScript runtime floor
 
@@ -141,7 +155,7 @@ Revisit this decision, and move Phase 1 ahead of v1, if receipts that carry disc
 - **Pre-migration history isn't retroactively protected.** Once a CRQC exists, an adversary can derive the Ed25519 key and forge an alternative history from any point *before* the genuine migration, including a forged `key_rotated` to an attacker-controlled hybrid key. The downgrade rule can't distinguish that fork from the genuine chain. The only defence is **external anchoring of the genuine rotation and checkpoints, made before the break, to a sink whose integrity does not itself rest on a classical signature** (S3 object-lock, a widely witnessed transparency log; #484). Ed25519-signed checkpoints in an operator-writable file don't qualify. This couples the migration's security to production anchor adapters (#484).
 - Hybrid receipts are about 4.4 KB larger per signature and lose batch verification. Phase 3 (#1211) benchmarks the store growth and daemon throughput before the regulated profile ships.
 - `did:key` resolution for hybrid keys depends on multicodec code points for ML-DSA, which have to be confirmed (ADR-0007).
-- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, downgrade-after-migration rejection, rotate-back rejection, unknown-`proof.type` rejection, and stripped-PQ rejection (form depends on open decision 1). If open decision 1 lands on a proof set, the vectors also need the proof-list mutations: duplicated, relabelled, swapped and spliced proofs, and one valid proof next to one broken one.
+- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, downgrade-after-migration rejection, rotate-back rejection, unknown-`proof.type` rejection, and stripped-PQ rejection (a composite proof with one component removed or truncated). The composite also needs RFC 10073's own test vectors, plus mutations of the `proofValue`: swapped component order, one valid component next to one broken one, and a wrong `ctx`.
 
 ## Alternatives considered
 
