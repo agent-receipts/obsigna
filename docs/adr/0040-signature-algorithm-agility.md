@@ -92,8 +92,11 @@ These are recorded as options. **No decision is recorded here.** The owner picks
 
 - *Pros:* It aligns with W3C Data Integrity proof sets and the in-progress quantum-safe cryptosuites. Individual algorithms can be added or retired without a combined type. A legacy verifier sees at least one familiar proof.
 - *Cons:* `proof` changes from an object to an array, which is a schema break and touches every SDK's parse and verify path. Removing the ML-DSA element leaves a well-formed receipt with a valid Ed25519 proof, and because `proof` is outside both the signature and the chain hash (constraint 1), nothing in the receipt itself detects this. Stripping is caught only by the chain-context downgrade rule (§4). It also introduces "which proofs must verify" policy surface (all, any, or a named subset) that has to be identical across three SDKs.
+- *Variant B′: bound proof set.* Each signature's input is a fixed context prefix, then the sorted list of `(proof.type, verificationMethod)` pairs of the proofs presented, then the canonical body. Removing, adding or relabelling any element then fails single-receipt verification, which also closes the `proof.type` relabelling gap of constraint 1 for these receipts. The cost is that the Ed25519 element no longer signs what `Ed25519Signature2020` signs, so a legacy verifier can't check it and algorithms can't be added or retired independently. That gives up Option B's main advantages and leaves something close to Option A with domain separation, plus Option B's schema break and policy surface. The idea was raised on PR #1212 (see *Prior art*).
 
 *Common to both:* single-receipt verification with no chain context (`VerifyRaw`, single-receipt mode in the web verifier) can't apply the downgrade rule. The caller has to supply the expected algorithm or key.
+
+*What strip resistance buys.* Domain separation in Option A and the bound set in B′ make a stripped hybrid receipt fail on its own. That matters less than it sounds. Before Ed25519 is broken, stripping the ML-DSA half leaves a genuine receipt with a genuine Ed25519 signature, so nothing is forged. After a break, the attacker doesn't need to strip anything: they sign a new Ed25519-only receipt, or one whose bound set lists Ed25519 alone. Against that attacker, only the downgrade rule (§4), or the expected algorithm a caller supplies in single-receipt mode, protects the receipt. Strip resistance is still worth having for robustness: an incomplete hybrid receipt, for example one that passed through a tool that drops proofs it doesn't recognise, fails loudly instead of verifying as a legacy receipt. The choice in open decision 1 should be made on that basis, and not as a security control.
 
 ### Open decision 2: TypeScript runtime floor
 
@@ -121,13 +124,21 @@ These are recorded as options. **No decision is recorded here.** The owner picks
 - **Pre-migration history isn't retroactively protected.** Once a CRQC exists, an adversary can derive the Ed25519 key and forge an alternative history from any point *before* the genuine migration, including a forged `key_rotated` to an attacker-controlled hybrid key. The downgrade rule can't distinguish that fork from the genuine chain. The only defence is **external anchoring of the genuine rotation and checkpoints, made before the break, to a sink whose integrity does not itself rest on a classical signature** (S3 object-lock, a widely witnessed transparency log; #484). Ed25519-signed checkpoints in an operator-writable file don't qualify. This couples the migration's security to production anchor adapters (#484).
 - Hybrid receipts are about 4.4 KB larger per signature and lose batch verification. Phase 3 (#1211) benchmarks the store growth and daemon throughput before the regulated profile ships.
 - `did:key` resolution for hybrid keys depends on multicodec code points for ML-DSA, which have to be confirmed (ADR-0007).
-- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, downgrade-after-migration rejection, rotate-back rejection, unknown-`proof.type` rejection, and stripped-PQ rejection (form depends on open decision 1).
+- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, downgrade-after-migration rejection, rotate-back rejection, unknown-`proof.type` rejection, and stripped-PQ rejection (form depends on open decision 1). If open decision 1 lands on a proof set, the vectors also need the proof-list mutations: duplicated, relabelled, swapped and spliced proofs, and one valid proof next to one broken one.
 
 ## Alternatives considered
 
 - **Replace Ed25519 with ML-DSA outright (no hybrid).** Rejected for now: it puts all trust on a young scheme and its implementations, with no classical fallback if a structural or implementation flaw turns up. Hybrid fails only if both halves fail.
 - **Carry the algorithm in a new signed body field instead of relying on rotation state.** It isn't needed. `keyRotation.new_algorithm` is already signed, and the active algorithm follows from it deterministically. A second carrier would be redundant and could disagree with the first.
 - **SLH-DSA (FIPS 205, hash-based).** It's more conservative in its assumptions, but signatures are roughly 8–50 KB, which is prohibitive for receipt chains. It could be reconsidered for low-volume artefacts such as checkpoints.
+
+## Prior art
+
+These public test sets cover hybrid-signature verification for other formats. Citing them doesn't mean they are endorsed, and our cross-SDK vectors will be generated from our own fixtures.
+
+- [holistis/pq-receipt-vectors](https://github.com/holistis/pq-receipt-vectors): accept/refuse vectors for classical plus post-quantum receipts, with an attack battery (strip, duplicate, relabel, swap, splice). Its author proposed variant B′ on [PR #1212](https://github.com/agent-receipts/obsigna/pull/1212#issuecomment-7339077054).
+- [eltociear/pqam](https://github.com/eltociear/pqam): ML-DSA and hybrid-AND signed mandates, with each signature bound to the whole signer set.
+- [chopmob-cloud/ap2-pq-conformance](https://github.com/chopmob-cloud/ap2-pq-conformance): cross-scheme fixtures for AP2 payment mandates whose signed input carries the required signer set.
 
 ## Related ADRs
 
