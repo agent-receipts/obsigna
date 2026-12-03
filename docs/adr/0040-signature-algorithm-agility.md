@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (draft). The agility mechanism under *Decision* is proposed. Three decisions under *Open decisions* are deliberately left unresolved and are written as options only. This ADR can't be accepted until the owner has recorded an outcome for each.
+Proposed (draft). The agility mechanism under *Decision* is proposed. Of the three decisions under *Open decisions*, decision 2 is recorded; decisions 1 and 3 are still written as options only. This ADR can't be accepted until the owner has recorded an outcome for each.
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -76,7 +76,7 @@ Extend the Alloy model in `formal/chain-invariants/` (ADR-0039). Today it abstra
 
 ## Open decisions
 
-These are recorded as options. **No decision is recorded here.** The owner picks one per item and amends this section before acceptance.
+These are recorded as options. The owner picks one per item and amends this section before acceptance. A decision, once made, is recorded at the end of its item.
 
 ### Open decision 1: proof shape — composite proof vs W3C proof set
 
@@ -105,6 +105,16 @@ These are recorded as options. **No decision is recorded here.** The owner picks
 - **Option A: raise `engines` to `node >=24.7`.** This uses `node:crypto` natively with no new dependency, which keeps the supply-chain surface unchanged, consistent with the existing hand-rolled HPKE on `node:crypto` (#473). It gives native OpenSSL performance and a FIPS-capable path. The cost is dropping Node 22 LTS consumers of `@obsigna/sdk-ts` while 22 is still in maintenance. The web verifier would still need a separate answer (WASM or noble) if browsers lack ML-DSA.
 - **Option B: add `@noble/post-quantum` as a fallback.** Keep `>=22.11`, use `node:crypto` when available, and fall back to noble otherwise. This keeps runtime support wide, and one library also covers the browser verifier. The cost is a new cryptographic dependency, which needs AGENTS.md justification: check maintenance, audit status of the PQ package specifically, and bus factor. It means two code paths to test for byte-identical output, and slower pure-JS ML-DSA.
 - **Option C (variant of B): `@noble/post-quantum` only**, on every runtime. One code path everywhere, including the browser. It has the same dependency cost as B and gives up native performance and the FIPS-capable path.
+
+**Decision (2026-12-03): Option A.** `sdk/ts` raises `engines` to Node 24, with the exact minor pinned at implementation time to the first release verified to provide ML-DSA (and ML-KEM, for #1209) in `node:crypto`. Reasons:
+
+- No new cryptographic dependency. The other two SDKs are in the same position: Go has ML-DSA in the standard library (`crypto/mldsa`, present in Go 1.27), and Python's `cryptography` provides it (present in 50.0.2), so all three SDKs use native implementations.
+- Node 22 reaches end of life in April 2027, so dropping it costs little by the time this ships.
+
+Consequences:
+
+- The browser `web-verifier` is decided separately, at implementation time. If browsers don't offer ML-DSA through WebCrypto, a pure-JS library may be added there only, with the dependency justification AGENTS.md requires.
+- `sdk/py` raises its `cryptography` minimum (today `>=41`) to the first version with ML-DSA, and the Go modules' `go` directive to a version that has `crypto/mldsa`.
 
 ### Open decision 3: Phase 1 (hybrid KEM disclosure, #1209) timing
 
