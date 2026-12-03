@@ -28,7 +28,7 @@
 
 ## Decisions blocked on Otto
 
-- **Post-quantum migration: ADR-0040 open decisions** (draft PR #1212, issue #1210). (1) Composite proof vs W3C proof set, including same-bytes vs domain-separated signing for a composite. (2) TS floor: decided 2026-12-03, raise `engines` to Node 24 (exact minor pinned at implementation), no noble in the SDK. (3) Phase 1 hybrid KEM disclosure (#1209): before Post 3, or v1. Phase 1 code waits on these.
+- **Post-quantum migration: ADR-0040 open decisions** (draft PR #1212, issue #1210). (1) Composite proof vs W3C proof set, including same-bytes vs domain-separated signing for a composite. (2) TS floor: decided 2026-12-03, raise `engines` to Node 24 (exact minor pinned at implementation), no noble in the SDK. (3) Phase 1 hybrid KEM disclosure (#1209): decided 2026-12-03, ships with v1; revisit if receipts with disclosure envelopes start leaving the machine. Phase 1 code waits on these.
 - **Declare v1 (the headline).** v1 is engineering-complete and has no open in-flight limitation. What remains is a decision + a release act, not code:
   1. **Version-label call** — spec is at `0.6.0`, SDKs at `0.x` (sdk-go 0.23.0, sdk-ts 0.15.0, sdk-py 0.14.0, umbrella 0.29.0). Decide what carries the 1.0 stamp: spec → 1.0.0 only / coordinated 1.0 across everything / positioning-only declaration keeping 0.x numbers.
   2. **v1 limitations statement** — mostly assembled already in `docs/threat-model.md`; consolidate the deferred gaps (v1.5: #482/#483/#484/#492/#731; v2: #481/#485; out-of-scope: #151) into one explicit "known limitations" note.

@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (draft). The agility mechanism under *Decision* is proposed. Of the three decisions under *Open decisions*, decision 2 is recorded; decisions 1 and 3 are still written as options only. This ADR can't be accepted until the owner has recorded an outcome for each.
+Proposed (draft). The agility mechanism under *Decision* is proposed. Of the three decisions under *Open decisions*, decisions 2 and 3 are recorded; decision 1 is still written as options only. This ADR can't be accepted until the owner has recorded an outcome for each.
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -120,6 +120,13 @@ Consequences:
 
 - **Option A: before Post 3.** This stops harvest-now-decrypt-later exposure from accruing at the earliest point, and the demo could state that disclosures are post-quantum-confidential. The costs: a spec and context bump close to the demo, an earlier forced answer to open decision 2 (ML-KEM in TS), and building against draft-ietf-hpke-pq codepoints that may still move.
 - **Option B: v1.** This batches the spec and context bump with Phase 2 (this ADR), and gives draft-ietf-hpke-pq more time to settle. The cost is that every disclosure sealed until v1 stays HNDL-exposed permanently. Re-sealing isn't possible because the daemon can't decrypt past envelopes (ADR-0012).
+
+**Decision (2026-12-03): Option B.** Phase 1 ships with v1, batched with this ADR's spec and context bump. Reasons:
+
+- Post 3 is no longer planned, so Option A's deadline doesn't exist.
+- Harvest-now-decrypt-later needs an attacker who can copy the envelopes. `obsigna-daemon --init` turns parameter disclosure on by default (PR #882), so envelopes are being sealed with X25519 today, but in the known deployments, including the maintainer's own, receipts stay on the machine that produced them. Checkpoint anchoring exports chain-head hashes, not receipts, so it doesn't carry envelopes off the machine.
+
+Revisit this decision, and move Phase 1 ahead of v1, if receipts that carry disclosure envelopes start leaving the machine: exported, shared with auditors, or sent to an external sink. Until Phase 1 ships, the docs for parameter disclosure should say that envelopes are not post-quantum-confidential and shouldn't be shared if the parameters must stay secret long term.
 
 ## Consequences
 
