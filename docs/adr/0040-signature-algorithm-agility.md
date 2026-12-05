@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (draft). The agility mechanism under *Decision* is proposed. All three decisions under *Open decisions* are recorded (2026-12-03). The ADR can move to Accepted once it has been reviewed as a whole.
+Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval.
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -33,7 +33,7 @@ ADR-0015 already did the structural half of the work. `KeySource` is algorithm-a
 3. **Ed25519 batch verification** is cited in ADR-0001 as a reason for the choice. PQ signature schemes (ML-DSA, FIPS 204) have no equivalent.
 4. **ML-DSA-65 sizes:** the public key is 1,952 bytes and the signature is 3,309 bytes (about 4.4 KB as multibase base64url), compared with 32 and 64 bytes for Ed25519.
 
-## Decision (proposed)
+## Decision
 
 ### 1. Algorithm dispatch is an explicit allow-list
 
