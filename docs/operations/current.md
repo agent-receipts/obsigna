@@ -46,7 +46,7 @@
 - **#1209 — PQ Phase 1: hybrid X25519 + ML-KEM-768 disclosure suite** — `state: open`. Under ADR-0040 decision 3 it ships with v1. The proposed 2026-12-05 amendment would ship it ahead of v1, with its own spec and context bump. Before the spec text, verify the draft-ietf-hpke-pq status and codepoint, and native ML-KEM-768 support in all three SDK stacks.
 - **#1243 — outside run of the grounded-tier corpus** — `state: waiting (external)`. stafordtituss (AMEP) runs `cross-sdk-tests/grounded_tier_vectors.json` on their side and reports differences on #1243, naming the corpus commit. Review each reported difference; open a separate issue only when one of us thinks it's real.
 
-In-flight PRs: #1248 (ADR-0040 decision-3 amendment, evidence note).
+In-flight PRs: #1248 (ADR-0040 decision-3 amendment, evidence note); #1249 (ADR-0040 accepted-algorithm-set amendment, stacked on #1248).
 
 ---
 
