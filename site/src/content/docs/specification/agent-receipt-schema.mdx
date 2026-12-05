@@ -198,7 +198,7 @@ An Agent Receipt is a W3C Verifiable Credential with type `AgentReceipt`. This p
 - **Legacy flat-map** (v0.2.x) — `{ [key: string]: string }` of operator-redacted plaintext, as shown in the full receipt example above. Operators MUST NOT place plaintext secrets or PII here.
 - **HPKE envelope** (v0.3.0+, ADR-0012) — the parameters are encrypted to a forensic recipient so they never appear in plaintext on the wire. This is the headline v0.3.0 disclosure mode.
 
-The v1 envelope is not post-quantum-confidential: an envelope copied today could be decrypted by a future quantum computer. A hybrid ML-KEM suite is planned for v1 ([#1209](https://github.com/agent-receipts/obsigna/issues/1209)); until then, see [Not post-quantum-confidential yet](/specification/parameter-disclosure/#not-post-quantum-confidential-yet). This applies to `response_disclosure` too.
+The current (X25519) envelope is not post-quantum-confidential: an envelope copied today could be decrypted by a future quantum computer. A hybrid ML-KEM suite is planned for v1 ([#1209](https://github.com/agent-receipts/obsigna/issues/1209)); until then, see [Not post-quantum-confidential yet](/specification/parameter-disclosure/#not-post-quantum-confidential-yet). This applies to `response_disclosure` too.
 
 The v1 envelope is HPKE base mode (RFC 9180) with ciphersuite KEM = DHKEM(X25519, HKDF-SHA256), KDF = HKDF-SHA256, AEAD = AES-256-GCM. Both the HPKE `info` and AEAD `aad` are the empty string; there is no `nonce` field (HPKE single-shot derives it internally). The plaintext is the RFC 8785 canonical JSON of the parameters object — top-level strings, numbers, and arrays are not valid plaintext; wrap them in an object.
 

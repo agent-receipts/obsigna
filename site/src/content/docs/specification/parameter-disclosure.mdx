@@ -101,7 +101,7 @@ Envelopes are sealed with X25519, which a large enough quantum computer could br
 
 A hybrid X25519 + ML-KEM-768 suite that closes this gap is planned for v1 ([#1209](https://github.com/agent-receipts/obsigna/issues/1209), [ADR-0040](https://github.com/agent-receipts/obsigna/blob/main/docs/adr/0040-signature-algorithm-agility.md) decision 3). Envelopes sealed before then stay exposed, because they can't be re-sealed: they sit inside the signed, hash-chained receipt body.
 
-Until then, if a disclosed parameter or response must stay secret for years, keep the receipts that carry envelopes on the machine that produced them. Don't export them, share them with auditors, back them up or sync them off the machine, or send them to an external sink. This applies equally to stores written by the TypeScript and Python SDKs, wherever they live. If that isn't workable, use hash-only mode (`parameter_disclosure = false`) for those actions. See the [threat model](https://github.com/agent-receipts/obsigna/blob/main/docs/threat-model.md#quantum-adversary).
+Until then, if a disclosed parameter or response must stay secret for years, keep the receipts that carry envelopes on the machine that produced them. Don't export them, share them with auditors, back them up or sync them off the machine, or send them to an external sink. This applies equally to stores written by the TypeScript and Python SDKs, wherever they live. If that isn't workable, use hash-only mode for those actions (`parameter_disclosure = false`, and leave `response_disclosure` unset). See the [threat model](https://github.com/agent-receipts/obsigna/blob/main/docs/threat-model.md#quantum-adversary).
 </Aside>
 
 ## Two keys, two purposes
