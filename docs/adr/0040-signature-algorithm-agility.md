@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval. Two proposed amendments of 2026-12-05 revise open decision 3 and replace the class ordering in §4–§7 (see *Amendments*).
+Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval. Three proposed amendments of 2026-12-05 revise open decision 3, replace the class ordering in §4–§7, and add SLH-DSA co-signed checkpoints (see *Amendments*).
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -91,7 +91,7 @@ At migration the issuer also retires its Ed25519 key registration, for example b
 
 ### 6. Checkpoints migrate with the chain
 
-*The 2026-12-05 accepted-algorithm-set amendment proposes changes to this section; see* Amendments.
+*The 2026-12-05 accepted-algorithm-set and SLH-DSA checkpoint amendments propose changes to this section; see* Amendments.
 
 Checkpoints (`sdk/go/checkpoint`) are signed with Ed25519 only today, and anchored checkpoints are the backstop against forks before the migration point. After migration, the daemon signs checkpoints with the chain's active key. Checkpoints use a `ctx` distinct from the receipt `ctx`, so a checkpoint signature can never be read as a receipt signature under the same composite key.
 
@@ -361,6 +361,81 @@ The November 2026 lattice results give independent support. CIRG recommends "des
 - Decision 1, the ML-DSA-65 + Ed25519 composite. The evidence note (§1, §5) found no reason to revisit it.
 
 **Revisit trigger.** When a second post-quantum signature algorithm is proposed for the allow-list, decide its place in the successor relation, check that these rules cover retirement of either algorithm, and add the retirement vector.
+
+### 2026-12-05: Amendment: SLH-DSA co-signed checkpoints (revises §6)
+
+**Status of this amendment:** *Proposed.* It builds on the accepted-algorithm-set amendment above. Sources: [evidence note](discussions/0040-pq-evidence-2026-12.md), §4 and §5.
+
+**Problem.** §6 has the daemon sign checkpoints with the chain's active key. A checkpoint therefore stays authentic only while the algorithm it backs up does.
+
+- After a break of the active algorithm, an attacker can forge checkpoints as easily as receipts. §6 handles this with sink-assigned time: an older checkpoint counts only if its sink dated it before the migration was anchored. That evidence comes from the sink. The signature adds nothing to it.
+- Only sinks with sink-controlled ordering or timestamps (ADR-0015) can supply that evidence. The file, git and syslog sinks that ship today are references, only as tamper-evident as the storage under them. The production adapters are #484, which isn't built.
+- *Consequences* already records the result: the migration's security is coupled to #484, and a fork before the migration point survives without an external anchor or a migration trust anchor.
+
+**Why.** The case rests on the design of §6 and holds without any recent report.
+
+- A backstop that fails together with the thing it backs up adds little. Checkpoint signatures need an algorithm whose failure is independent of the chain's.
+- SLH-DSA (FIPS 205) is a stateless hash-based signature. Its security rests on properties of its hash function. With the SHA-2 parameter sets, that is the same hash family the chain already depends on through SHA-256 linkage, and that Ed25519 uses internally. If SHA-2 broke, the chain would be lost whatever signed the checkpoints. SLH-DSA-SHA2 therefore adds no assumption the protocol doesn't already make.
+- SLH-DSA's costs, large signatures and slow signing, are prohibitive per receipt and acceptable for checkpoints at a separate cadence.
+
+**Decision.**
+
+1. **Co-signature.** An issuer may hold an **SLH-DSA checkpoint key**, separate from its chain signing key. At the SLH-DSA cadence (item 4), the daemon signs a checkpoint with the chain's active key as §6 requires and also with the SLH-DSA checkpoint key. Both are detached signatures over the same canonical checkpoint body.
+   - The SLH-DSA key signs checkpoints only, under a `ctx` string distinct from every receipt and checkpoint `ctx`. It never signs receipts and is never a rotation algorithm, so it is outside the allow-list, the accepted-algorithm set and the successor relation.
+   - Other checkpoints carry the active-key signature alone and follow §6 unchanged.
+2. **Parameter set: SLH-DSA-SHA2-192s.** Category 3, matching ML-DSA-65 in decision 1, and following CIRG's advice to choose the highest level an application can support (evidence note §1). The "s" sets trade slower signing for smaller signatures, which suits an artifact that is stored and copied but signed rarely. The SHA2 sets are chosen over SHAKE for the reason under *Why*.
+3. **Verification.** A verifier MAY be configured with an issuer's SLH-DSA checkpoint key. When it is:
+   - a checkpoint that carries an SLH-DSA signature counts only if both signatures verify: the SLH-DSA signature under the configured key, and the active-key signature under §6 and the accepted-algorithm-set rules. Forging such a checkpoint requires breaking both algorithms;
+   - a checkpoint whose SLH-DSA signature verifies is exempt from §6's sink-time condition. Sink-time ordering between conflicting checkpoints stays as §6 states it;
+   - such a checkpoint at sequence `s` fixes the chain from genesis through `s` by SHA-256 hash linkage, in the way a migration trust anchor does (§5). A chain whose receipt at `s` doesn't hash to the checkpoint's `receipt_hash` MUST fail;
+   - chain verification may start from such a checkpoint in place of a migration trust anchor, when `s` is at or after the migration rotation. The starting key is the key active at `s`, read from the receipts the checkpoint fixes. This adds a third starting point to the accepted-algorithm-set amendment's list (genesis key, migration trust anchor).
+
+   Removing the SLH-DSA signature from a checkpoint leaves an ordinary §6 checkpoint, so stripping gains an attacker nothing. A verifier with no SLH-DSA key configured ignores the co-signature and applies §6 as written.
+4. **Cadence.** SLH-DSA signing runs on its own cadence, separate from `--checkpoint-cadence`, whose default is every receipt. The default is time-based, for example hourly; the implementation pins the value. The daemon also co-signs the checkpoint at every `key_rotated` receipt and at graceful shutdown. Signing runs in the checkpoint emitter's worker, off the receipt commit path.
+5. **Key binding.** The binding between an issuer and its SLH-DSA checkpoint key MUST NOT rest on the chain's signature algorithm. That rules out a receipt or a checkpoint signed by the chain key as the only evidence of the binding. Acceptable sources:
+   - configuration supplied out of band, as for a migration trust anchor;
+   - a key registration record written anchor-first (ADR-0015) to a sink with sink-controlled time. The sink-assigned time then shows the key existed before a break.
+
+   A replacement SLH-DSA key is distributed the same way as the first. A handover record signed by the outgoing SLH-DSA key is left to the implementation design.
+6. **Scope and timing.**
+   - Checkpoints are defined by ADR-0008, ADR-0015 and `sdk/go/checkpoint`, not by the spec. This amendment changes no spec text and no receipt, and keeps ADR-0008's freeze: nothing in a receipt refers to a checkpoint or its keys.
+   - Only Go touches checkpoints: the daemon, the `obsigna` CLI and the Go/WASM web verifier. TypeScript and Python are unaffected.
+   - Co-signing doesn't depend on §8. It can ship for today's Ed25519 chains, which then keep their history up to the latest co-signed checkpoint after an Ed25519 break, whether or not they ever migrate.
+   - Implementation waits on an SLH-DSA implementation for Go that passes AGENTS.md's dependency rules: circl's `sign/slhdsa`, inside the circl module the Go SDK already depends on, after a check of its audit and maintenance status; or Go's standard library once [golang/go#64537](https://github.com/golang/go/issues/64537) lands.
+7. **Formal model (§7).** Add an SLH-DSA checkpoint key that no algorithm break lets the adversary forge (the model already assumes SHA-256 holds), and a check, `CoSignedCheckpoint_FixesHistory`: with the chain's algorithms broken and an SLH-DSA co-signed checkpoint at `s`, a fork at or before `s` fails. The expected-SAT fork `run` gains the condition "and no co-signed checkpoint at or after the fork point".
+8. **Vectors.** Go checkpoint vectors, since checkpoints are Go-only:
+   - a co-signed checkpoint that verifies;
+   - each signature broken in turn, rejected;
+   - a co-signed checkpoint with its SLH-DSA signature stripped, treated as an ordinary §6 checkpoint;
+   - an SLH-DSA signature under a key other than the configured one, rejected;
+   - a fork before a co-signed checkpoint's sequence, rejected;
+   - a chain verified from a co-signed checkpoint after its migration rotation, accepted.
+
+**Costs, accepted.**
+
+- A second key per issuer to generate, protect, back up and distribute out of band.
+- Size: an SLH-DSA-SHA2-192s signature is 16,224 bytes, about 21.6 KB as unpadded base64url. At an hourly cadence that is roughly 520 KB per chain per day in each sink.
+- The SLH-DSA key lives on the daemon host beside the chain key. Co-signing defends against a break of the chain's algorithm. It doesn't defend against compromise of the host, which remains the job of sinks the daemon can't rewrite (ADR-0015, #484).
+- Older checkpoint readers decode the co-signature fields as unknown and ignore them. They see an ordinary §6 checkpoint, which is safe, but they gain nothing from the co-signature.
+
+**Alternatives considered.**
+
+- **Stateful hash-based signatures (LMS, XMSS; NIST SP 800-208).** They have smaller signatures and faster signing. Reusing a one-time key state allows forgery, and SP 800-208 requires key generation and signing inside a hardware module that doesn't export the private key. Daemon keys are backed up and restored like any file, which makes state reuse a realistic failure. Rejected.
+- **SLH-DSA on every receipt.** It would cost about 16 KB and slow signing per receipt, and need SLH-DSA in TypeScript and Python, where pyca has none. Rejected.
+- **SLH-DSA alone on checkpoints, dropping the active-key signature.** It loses the binding to the chain's key and makes SLH-DSA a single point of failure. Co-signing needs both broken. Rejected.
+- **Rely on production sinks alone (#484).** They remain the defence against host compromise, and this amendment doesn't replace them. They don't help a checkpoint that lives in an operator-writable file or that a third party copied, and they aren't built. Kept, alongside this.
+
+**To verify before implementation.** Each item needs a primary source:
+
+- the SLH-DSA-SHA2-192s public key and signature sizes, against FIPS 205;
+- circl `sign/slhdsa`: audit status, maintenance, FIPS 205 conformance including the `ctx` parameter, and a `js/wasm` build for the web verifier;
+- syslog message size limits for the `syslog:` sink, since a co-signed checkpoint is about 22 KB;
+- the time SLH-DSA-SHA2-192s signing takes on the daemon's target hardware, to pin the default cadence.
+
+**Revisit trigger.**
+
+- Go ships SLH-DSA in its standard library: move from circl.
+- A published attack on SLH-DSA or on SHA-2, or a revision of FIPS 205.
 
 ## Related ADRs
 
