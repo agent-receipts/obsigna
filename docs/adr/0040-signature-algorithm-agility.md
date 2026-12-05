@@ -402,7 +402,7 @@ The November 2026 lattice results give independent support. CIRG recommends "des
    - Checkpoints are defined by ADR-0008, ADR-0015 and `sdk/go/checkpoint`, not by the spec. This amendment changes no spec text and no receipt, and keeps ADR-0008's freeze: nothing in a receipt refers to a checkpoint or its keys.
    - Only Go touches checkpoints: the daemon, the `obsigna` CLI and the Go/WASM web verifier. TypeScript and Python are unaffected.
    - Co-signing doesn't depend on §8. It can ship for today's Ed25519 chains, which then keep their history up to the latest co-signed checkpoint after an Ed25519 break, whether or not they ever migrate.
-   - Implementation needs an SLH-DSA implementation for Go that passes AGENTS.md's dependency rules: circl's `sign/slhdsa`, inside the circl module the Go SDK already depends on, or Go's standard library once [golang/go#64537](https://github.com/golang/go/issues/64537) lands. *Checked* records what is known about circl. Choosing it is a separate decision.
+   - Implementation needs an SLH-DSA implementation for Go that passes AGENTS.md's dependency rules: circl's `sign/slhdsa`, inside the circl module the Go SDK already depends on, or Go's standard library once [golang/go#64537](https://github.com/golang/go/issues/64537) lands. Decided 2026-12-06: circl's `sign/slhdsa`, with cross-implementation vectors against OpenSSL in CI. *Checked* records the basis. Move to the standard library when it ships SLH-DSA (*Revisit trigger*).
 7. **Formal model (§7).** Add an SLH-DSA checkpoint key that no algorithm break lets the adversary forge (the model already assumes SHA-256 holds), and a check, `CoSignedCheckpoint_FixesHistory`: with the chain's algorithms broken and an SLH-DSA co-signed checkpoint at `s`, a fork at or before `s` fails. The expected-SAT fork `run` gains the condition "and no co-signed checkpoint at or after the fork point".
 8. **Vectors.** Go checkpoint vectors, since checkpoints are Go-only:
    - a co-signed checkpoint that verifies;
@@ -444,7 +444,6 @@ What the circl findings mean for the risk: a co-signed checkpoint must pass both
 
 **Still open.**
 
-- Choose circl `sign/slhdsa` or wait for Go's standard library.
 - Measure signing on the daemon's actual deployment hardware before pinning the default cadence.
 
 **Revisit trigger.**
