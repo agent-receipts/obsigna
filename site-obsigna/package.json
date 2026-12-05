@@ -38,7 +38,7 @@
     }
   },
   "devDependencies": {
-    "playwright": "^1.65.1",
+    "playwright": "^1.65.2",
     "rehype-mermaid": "^3.0.0"
   }
 }
