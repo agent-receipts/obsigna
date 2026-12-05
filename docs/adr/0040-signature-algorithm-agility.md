@@ -51,6 +51,8 @@ A verifier initialises a chain's active algorithm from the type of the genesis k
 
 A chain migrates by emitting a `key_rotated` receipt (ADR-0015, spec §7.3.7) where `old_algorithm: "ed25519"` and `new_algorithm` is the hybrid tag. The receipt is signed by the outgoing Ed25519 key and carries the incoming hybrid public key inline in `new_public_key`. RFC 10073 forbids using a composite's component keys as standalone keys, so the incoming hybrid key MUST contain a freshly generated Ed25519 component. It MUST NOT reuse the chain's outgoing Ed25519 key.
 
+A verifier can't check how a key was generated, but it can check reuse. For any rotation whose `new_algorithm` is the hybrid tag, the verifier MUST compare the Ed25519 component of `new_public_key` (its trailing 32 bytes, `tradPK`, under the encoding in §8) with every Ed25519 public key the chain has used so far, standalone or as a composite component. If it matches any of them, the rotation MUST fail. This covers the migration itself and later hybrid key refreshes.
+
 A verifier maintains, alongside the active key it already tracks under §7.3.7, an **active algorithm**. It is initialised from the genesis key (§2) and changes only when a verified rotation receipt hands over to a `new_algorithm`. A rotation receipt's `old_algorithm` MUST equal the verifier's active algorithm, and its `new_public_key` MUST have the encoding and length that `new_algorithm` defines (today the decoder assumes 32 bytes). Each receipt's `proof.type` MUST map to the active algorithm.
 
 ### 4. Downgrade rule
@@ -75,15 +77,24 @@ Once a CRQC exists, the issuer's Ed25519 key stops being a trust anchor, because
 None of these passes through the genuine migration receipt, so §4 catches none of them. Verifiers therefore gain two inputs, both normative:
 
 - **A minimum algorithm class.** A verifier MUST accept a per-issuer minimum class. With the minimum set to post-quantum, any receipt or chain whose active algorithm is classical MUST fail, whichever chain it belongs to.
-- **A migration trust anchor.** A verifier MUST accept a trust anchor recording the genuine migration: `(chain_id, sequence, rotation receipt hash, hybrid public key)`. A chain that doesn't contain that rotation receipt at that sequence MUST fail, and verification can start from the anchor's hybrid key instead of the Ed25519 genesis key.
+- **A migration trust anchor.** A verifier MUST accept a trust anchor recording the genuine migration: `(chain_id, sequence, rotation receipt hash, hybrid public key)`. A chain that doesn't contain that rotation receipt at that sequence MUST fail. Receipts after the anchor verify under the anchor's hybrid key and the rotations that follow it.
+
+The anchor also protects the history before the migration. The rotation receipt commits to receipt `sequence − 1` through `previous_receipt_hash`, and each receipt commits to the one before it, all with SHA-256, which a CRQC doesn't break. A trusted hash of the rotation receipt therefore fixes every receipt from genesis to `sequence − 1`, even after Ed25519 signatures stop meaning anything. A verifier holding an anchor MUST still check hash linkage from genesis up to the anchor. Skipping it leaves the pre-migration receipts unauthenticated, while checking their Ed25519 signatures alone proves nothing after a break.
 
 These inputs apply to every verification entry point: `VerifyChain`, `VerifyRaw` and their TypeScript and Python equivalents, the `obsigna verify` CLI, and the web verifier. The CLI's current fallback of starting from an archived genesis key (the `.rotated-` files in `daemon/rotate.go`) is unsafe after a break, and the spec text has to say so. The default minimum class is classical, so existing chains keep verifying. The spec text defines how an operator or relying party raises it.
 
-At migration the issuer also retires its Ed25519 key registration, for example by removing it from its DID document, so that key resolution in single-receipt mode no longer returns it.
+At migration the issuer also retires its Ed25519 key registration, for example by removing it from its DID document, so that key resolution in single-receipt mode no longer returns it. An issuer may keep the retired key resolvable so that older single receipts can still be checked. If it does, an attacker who can forge Ed25519 can produce a single receipt that resolves to that key, and single-receipt verification (`VerifyRaw` and its equivalents) accepts it unless the caller sets the issuer's minimum class to post-quantum. The spec text has to say this next to the minimum class.
 
 ### 6. Checkpoints migrate with the chain
 
-Checkpoints (`sdk/go/checkpoint`) are signed with Ed25519 only today, and anchored checkpoints are the backstop against forks before the migration point. After migration, the daemon signs checkpoints with the chain's active key. Checkpoints use a `ctx` distinct from the receipt `ctx`, so a checkpoint signature can never be read as a receipt signature under the same composite key. When anchored checkpoints conflict, the record with the earliest sink-assigned time (`anchored_at`) wins.
+Checkpoints (`sdk/go/checkpoint`) are signed with Ed25519 only today, and anchored checkpoints are the backstop against forks before the migration point. After migration, the daemon signs checkpoints with the chain's active key. Checkpoints use a `ctx` distinct from the receipt `ctx`, so a checkpoint signature can never be read as a receipt signature under the same composite key.
+
+Once a verifier holds a migration trust anchor or a post-quantum minimum class:
+
+- a classical checkpoint for a sequence at or after the migration receipt MUST fail; and
+- a classical checkpoint for an earlier sequence counts only if its sink assigned it a time before the migration receipt was anchored. Otherwise an attacker with a CRQC could back-fill forged classical checkpoints.
+
+When anchored checkpoints conflict, the record with the earliest sink-assigned time (`anchored_at`) wins. That comparison is only meaningful within one sink, because sinks keep separate clocks and have different trust properties. Times from different sinks MUST NOT be compared with each other. A verifier that uses several sinks resolves conflicts in a fixed sink priority order that it is configured with.
 
 ### 7. Formal model
 
@@ -91,7 +102,7 @@ Extend the Alloy model in `formal/chain-invariants/` (ADR-0039). Today it abstra
 
 - adds a `Key` with an algorithm class (`Classical`, `PostQuantum`) and models the active-key/active-algorithm traversal of §7.3.7 from scratch;
 - adds a **quantum adversary** who *can* enlarge the signed set for `Classical` keys and cannot for `PostQuantum` keys;
-- adds checks `Downgrade_Detected` (a classical receipt after migration fails), `RotateBack_Detected`, `MinimumClass_Enforced` (with a post-quantum minimum, a new chain or single receipt under a classical key fails), and a stripping check (a composite proof with one component removed is malformed and fails);
+- adds checks `Downgrade_Detected` (a classical receipt after migration fails), `RotateBack_Detected`, `MinimumClass_Enforced` (with a post-quantum minimum, a new chain or single receipt under a classical key fails), `ContextSeparation_Enforced` (with signatures modelled per key and per `ctx`, a valid checkpoint signature presented as a receipt proof fails, and the reverse), and a stripping check (a composite proof with one component removed is malformed and fails);
 - adds an expected-SAT `run` showing that **a fork before the migration point survives without an external anchor or migration trust anchor** (see *Consequences*), recorded as a machine-checked floor in the same way `truncationSurvives` is today.
 
 ### 8. Spec and repo instruction changes (follow-on, each requiring human approval)
@@ -103,7 +114,7 @@ Extend the Alloy model in `formal/chain-invariants/` (ADR-0039). Today it abstra
   - §7.7 step 4, which calls the receipt's SHA-256 digest "the same digest used for signing"; with the composite, what is signed is `M'`.
   - §7.8 steps 2–3: algorithm from the key type, minimum class, migration trust anchor.
   - §10 item 2 ("single proof type for this version"). §10 item 8 still says key rotation is out of scope, which already contradicts §7.3.7; fix it in the same change.
-- `spec/schema/agent-receipt.schema.json`: the `proof.type` constant (`Ed25519Signature2020`) and the `proofValue` pattern (`^u[A-Za-z0-9_-]{86}$`).
+- `spec/schema/agent-receipt.schema.json`: the `proof.type` constant (`Ed25519Signature2020`) and the `proofValue` pattern (`^u[A-Za-z0-9_-]{86}$`, the 64-byte Ed25519 signature). The composite signature is 3,309 + 64 = 3,373 bytes, which is 4,498 characters of unpadded base64url, so its pattern is `^u[A-Za-z0-9_-]{4498}$`. Pinning that exact length keeps the schema and the three SDKs aligned.
 - `formal/chain-invariants/spec-pins.json`, which pins spec text the model depends on.
 - `AGENTS.md` and `.github/instructions/general.instructions.md` both currently say "Ed25519 is the only supported signing algorithm". Both are amended to "Ed25519, plus the post-quantum hybrid defined in ADR-0040; do not introduce any other scheme" **when this ADR is accepted, not before**.
 
@@ -165,7 +176,8 @@ Consequences:
 - The `go` directive goes up to a version with `crypto/mldsa` in every Go module that verifies or signs, including `web-verifier/go.mod` (all are at 1.26.1 today).
 - `sdk/py` raises its `cryptography` minimum (today `>=41`). ML-DSA arrived in 47.0 on AWS-LC and BoringSSL only, and in 48.0 on OpenSSL 3.5 or later. The exact minimum, including the version that added the `context` argument, is pinned at implementation time.
 - A version floor doesn't guarantee the algorithm is present, because Node and `cryptography` both depend on the OpenSSL they're built against. Each SDK checks at runtime and fails as §1 requires.
-- Not yet checked: whether the KMS `KeySource` backends (`sdk/go/aws`) can hold a composite key and sign ML-DSA with a non-empty context.
+- A `KeySource` backend (ADR-0015) doesn't need an atomic composite primitive. It may build `M'` in software and sign it with two separate hardware-backed keys, an ML-DSA-65 key (with context `Label`) and an Ed25519 key, which gives the same result as RFC 10073's signing algorithm. Two conditions apply. The Ed25519 key is dedicated to that composite and is never available for standalone signing. And its signature is plain Ed25519 over `M'`: a backend that only offers pre-hashed Ed25519 (Ed25519ph) produces a different signature and can't be used.
+- Not yet checked: which KMS and HSM providers, starting with the AWS backend in `sdk/go/aws`, offer ML-DSA-65 with a context and plain Ed25519.
 
 ### Open decision 3: Phase 1 (hybrid KEM disclosure, #1209) timing
 
@@ -191,10 +203,10 @@ Revisit this decision, and move Phase 1 ahead of v1, if receipts that carry disc
 
 ### Negative / explicitly accepted
 
-- **After a break, the Ed25519 key is worthless as a trust anchor.** Once a CRQC exists, an adversary can derive the Ed25519 key and forge an alternative history from any point *before* the genuine migration, including a forged `key_rotated` to an attacker-controlled hybrid key and receipts dated after the genuine migration. The downgrade rule can't distinguish that fork from the genuine chain. Verification that starts from the Ed25519 genesis key, which is what the CLI does today, accepts the fork. The defences are a migration trust anchor obtained out of band (§5), and **external anchoring of the genuine rotation and checkpoints, made before the break, to a sink whose integrity does not itself rest on a classical signature** (S3 object-lock, a widely witnessed transparency log; #484). Ed25519-signed checkpoints in an operator-writable file don't qualify. This couples the migration's security to production anchor adapters (#484).
+- **After a break, the Ed25519 key is worthless as a trust anchor.** Once a CRQC exists, an adversary can derive the Ed25519 key and forge an alternative history from any point *before* the genuine migration, including a forged `key_rotated` to an attacker-controlled hybrid key and receipts dated after the genuine migration. The downgrade rule can't distinguish that fork from the genuine chain. Verification that starts from the Ed25519 genesis key, which is what the CLI does today, accepts the fork. The defences are a migration trust anchor obtained out of band (§5), which through SHA-256 hash linkage also fixes every receipt before the migration, and **external anchoring of the genuine rotation and checkpoints, made before the break, to a sink whose integrity does not itself rest on a classical signature** (S3 object-lock, a widely witnessed transparency log; #484). Ed25519-signed checkpoints in an operator-writable file don't qualify. This couples the migration's security to production anchor adapters (#484).
 - Hybrid receipts are about 4.4 KB larger per signature and lose batch verification. Phase 3 (#1211) benchmarks the store growth and daemon throughput before the regulated profile ships.
 - `did:key` resolution for hybrid keys depends on multicodec code points for ML-DSA, which have to be confirmed (ADR-0007).
-- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, a chain that starts on a hybrid genesis key, downgrade-after-migration rejection, rotate-back rejection, a rotation whose `old_algorithm` disagrees with the active algorithm, minimum-class rejection of a classical chain and a classical single receipt, migration-trust-anchor rejection of a fork, unknown-`proof.type` rejection, and stripped-PQ rejection (a composite proof with one component removed or truncated). The composite also needs RFC 10073's own test vectors, plus mutations of the `proofValue`: swapped component order, one valid component next to one broken one, and a wrong `ctx`.
+- Three SDKs, the daemon, and the web verifier each gain a second verification path that cross-SDK vectors have to cover. Required vectors: Ed25519 → hybrid rotation, a chain that starts on a hybrid genesis key, downgrade-after-migration rejection, rotate-back rejection, a rotation whose `old_algorithm` disagrees with the active algorithm, a hybrid rotation whose Ed25519 component reuses an earlier Ed25519 key, minimum-class rejection of a classical chain and a classical single receipt, migration-trust-anchor rejection of a fork and of a tampered pre-migration receipt, rejection of a classical checkpoint at or after the migration, unknown-`proof.type` rejection, and stripped-PQ rejection (a composite proof with one component removed or truncated). The composite also needs RFC 10073's own test vectors, plus mutations of the `proofValue`: swapped component order, one valid component next to one broken one, and a wrong `ctx`.
 
 ## Alternatives considered
 
