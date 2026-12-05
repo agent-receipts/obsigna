@@ -20,8 +20,7 @@ inline. Status values: `planned`, `in-progress`, `done`, `deferred`.
 
 | Milestone | Description | Target |
 |---|---|---|
-| **Post 3** | OpenClaw / Claude Code demo published to HN. Subset of v1 blockers required to avoid embarrassing failure modes in the demo. | Next |
-| **v1** | Public protocol release. All known integrity gaps either fixed or explicitly documented as limitations. | After Post 3 |
+| **v1** | Public protocol release. All known integrity gaps either fixed or explicitly documented as limitations. | Next |
 | **v1.5** | Regulated-industries readiness. Items required to clear a financial services or healthcare compliance review. | After v1 |
 | **v2** | Trust-model improvements beyond regulated-industries baseline. | Post-v1.5 |
 
@@ -62,26 +61,7 @@ fresh scoped issue, when a real regulated deployment needs it.
 
 ---
 
-## Post 3 blockers
-
-These are the minimum subset of v1 work required before the HN-targeted
-OpenClaw demo. The criterion is "would a sharp commenter immediately spot
-this and undermine the protocol's credibility?"
-
-| # | Item | ADR | Issue | Status |
-|---|---|---|---|---|
-| 1 | Cross-SDK canonicalisation conformance vectors | ADR-0019 § S1 | #474 | done |
-| 2 | Silent chain termination — `status` field on `agent_end` | ADR-0019 § P1 | #475 | done |
-| 3 | `GeneratingKeyProvider` unreachable in production | ADR-0019 § S2 | #476 | done |
-| 4 | Sequential receipt construction enforced under parallel tool calls | ADR-0020 | #488 | done |
-
-Item 4 is in this list because the OpenClaw plugin may fire concurrent tool
-invocations during the demo. If concurrent emission produces a broken chain
-live on HN, that is the failure mode that gets quoted in the top comment.
-
----
-
-## v1 blockers (post Post 3)
+## v1 blockers
 
 Everything required for a credible public protocol release. Grouped by
 workstream rather than priority — items within a workstream are ordered;
@@ -91,6 +71,10 @@ across workstreams they can be parallelised.
 
 | Item | ADR | Issue | Status |
 |---|---|---|---|
+| Cross-SDK canonicalisation conformance vectors | ADR-0019 § S1 | #474 | done |
+| Silent chain termination — `status` field on `agent_end` | ADR-0019 § P1 | #475 | done |
+| `GeneratingKeyProvider` unreachable in production | ADR-0019 § S2 | #476 | done |
+| Sequential receipt construction enforced under parallel tool calls | ADR-0020 | #488 | done |
 | Explicit `sessionId` binding in verifier | ADR-0019 § P4 | #477 | done |
 | Strict `sequenceNumber` contiguity in verifier | ADR-0019 § P5 | #479 | done |
 | `idempotencyKey` field for retry deduplication | ADR-0019 § S5 | #480 | done |
@@ -126,11 +110,12 @@ across workstreams they can be parallelised.
 
 ### Post-quantum migration (epic #32)
 
-ADR-0001 makes signature algorithm agility a v1 prerequisite. Disclosure envelopes are exposed to harvest-now-decrypt-later, so the hybrid KEM suite is sequenced with it. Whether that suite moves ahead to Post 3 is an open ADR-0040 decision. Hybrid ML-DSA signing is v1.5 (above).
+ADR-0001 makes signature algorithm agility a v1 prerequisite. Disclosure envelopes are exposed to harvest-now-decrypt-later, so the hybrid KEM suite ships with it at v1 (ADR-0040 decision 3). Hybrid ML-DSA signing is v1.5 (above).
 
 | Item | ADR | Issue | Status |
 |---|---|---|---|
-| Phase 0 docs — ADR-0001 hash-claim correction, quantum threats in the threat model, `SECURITY.md` reporting line | ADR-0001 | #1208 | in-progress |
+| Phase 0 docs — ADR-0001 hash-claim correction, quantum threats in the threat model, `SECURITY.md` reporting line | ADR-0001 | #1208 | done |
+| Disclosure docs say envelopes aren't post-quantum-confidential until the hybrid KEM suite ships | ADR-0040 | #1244 | planned |
 | Hybrid X25519 + ML-KEM-768 HPKE suite for disclosure envelopes; X25519-only suite becomes decrypt-only | ADR-0012, ADR-0040 | #1209 | planned |
 | Signature algorithm agility — `proof.type` allow-list, cross-algorithm rotation, one-way downgrade rule, Alloy model extension | ADR-0040 | #1210 | planned |
 
@@ -168,7 +153,7 @@ The following were originally targeted for v2 but elevated to v1.5
 ## How to update this document
 
 - A new ADR adds items here; the ADR itself only records the decision.
-- An item moves between milestones (e.g. v1 → Post 3, or v1 → v2) by editing
+- An item moves between milestones (e.g. v1 → v1.5, or v1 → v2) by editing
   this file. The originating ADR is not amended.
 - An item is marked `done` only when the corresponding issue is closed.
 - When item numbers in ADR-0019's priority table conflict with this roadmap,
