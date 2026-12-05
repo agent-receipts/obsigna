@@ -3,7 +3,7 @@ module obsigna.dev/collector
 go 1.26.1
 
 require (
-	modernc.org/sqlite v1.63.0
+	modernc.org/sqlite v1.64.0
 	obsigna.dev/sdk/go v0.25.0
 )
 
