@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval. A proposed amendment of 2026-12-05 revises open decision 3 (see *Amendments*).
+Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval. Two proposed amendments of 2026-12-05 revise open decision 3 and replace the class ordering in §4–§7 (see *Amendments*).
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -57,6 +57,8 @@ A verifier maintains, alongside the active key it already tracks under §7.3.7, 
 
 ### 4. Downgrade rule
 
+*The 2026-12-05 accepted-algorithm-set amendment proposes replacing the class ordering in §4–§7; see* Amendments.
+
 Each allow-listed algorithm has a class: **classical** (`ed25519`) or **post-quantum** (the hybrid tag, and any later pure post-quantum algorithm). Classes are ordered, classical below post-quantum. Once a chain's active algorithm is post-quantum:
 
 - every later receipt whose `proof.type` maps to a classical algorithm MUST fail; and
@@ -67,6 +69,8 @@ Both rules are checked against the verifier's own active algorithm, never agains
 The downgrade rule only works inside a traversal that includes the genuine migration receipt. It does nothing against an attacker who never passes through that receipt; §5 covers those cases.
 
 ### 5. Retiring the classical key after migration
+
+*The 2026-12-05 accepted-algorithm-set amendment proposes changes to this section; see* Amendments.
 
 Once a CRQC exists, the issuer's Ed25519 key stops being a trust anchor, because anyone can sign with it. An attacker can then:
 
@@ -87,6 +91,8 @@ At migration the issuer also retires its Ed25519 key registration, for example b
 
 ### 6. Checkpoints migrate with the chain
 
+*The 2026-12-05 accepted-algorithm-set amendment proposes changes to this section; see* Amendments.
+
 Checkpoints (`sdk/go/checkpoint`) are signed with Ed25519 only today, and anchored checkpoints are the backstop against forks before the migration point. After migration, the daemon signs checkpoints with the chain's active key. Checkpoints use a `ctx` distinct from the receipt `ctx`, so a checkpoint signature can never be read as a receipt signature under the same composite key.
 
 Once a verifier holds a migration trust anchor or a post-quantum minimum class:
@@ -97,6 +103,8 @@ Once a verifier holds a migration trust anchor or a post-quantum minimum class:
 When anchored checkpoints conflict, the record with the earliest sink-assigned time (`anchored_at`) wins. That comparison is only meaningful within one sink, because sinks keep separate clocks and have different trust properties. Times from different sinks MUST NOT be compared with each other. A verifier that uses several sinks resolves conflicts in a fixed sink priority order that it is configured with.
 
 ### 7. Formal model
+
+*The 2026-12-05 accepted-algorithm-set amendment proposes changes to this section; see* Amendments.
 
 Extend the Alloy model in `formal/chain-invariants/` (ADR-0039). Today it abstracts signing as a single non-enlargeable `IssuerSigned` set (EUF-CMA) and doesn't model key rotation at all. The extension:
 
@@ -275,6 +283,90 @@ These reports are the reason to stop waiting for v1 before removing a single poi
 - cross-SDK vectors for the hybrid suite, including decrypt-only handling of the old suite.
 
 **Revisit trigger.** Decision 3's original trigger was receipts carrying envelopes leaving the machine. This amendment supersedes that trigger, because Phase 1 no longer waits on it.
+
+### 2026-12-05: Amendment: an accepted-algorithm set replaces the class ordering (revises §4–§7)
+
+**Status of this amendment:** *Proposed.* Sources: [evidence note](discussions/0040-pq-evidence-2026-12.md), §1 and §5.
+
+**Problem.** §4 and §5 sort algorithms into two classes, classical below post-quantum, and enforce that order. The ordering can retire Ed25519 and nothing else.
+
+- With the minimum class set to post-quantum (§5), every post-quantum algorithm on the allow-list is accepted. A relying party can't stop accepting one post-quantum algorithm while keeping another.
+- §4 allows any rotation within a class. If a pure post-quantum algorithm joins the allow-list later, as §4 anticipates, a hybrid chain could rotate to it, and the downgrade rule would allow that even after relying parties stopped trusting it.
+- §6 decides which checkpoints count by class, so it has the same gap.
+
+**Why.** The case rests on this ADR and ADR-0001, and holds without any recent report.
+
+- ADR-0001 makes algorithm agility a v1 prerequisite. Agility includes retiring an algorithm as well as adding one. Under the class ordering, retirement exists for the one classical algorithm only.
+- This ADR rejects pure ML-DSA because a young scheme may turn out to have "a structural or implementation flaw" (*Alternatives considered*). Once such a flaw is found in any post-quantum algorithm, the class ordering gives verifiers no way to act on it.
+- Standards bodies withdraw algorithms over time; NIST's retirement of SHA-1 is the familiar case. Verifier policy has to be able to follow them one algorithm at a time.
+
+The November 2026 lattice results give independent support. CIRG recommends "designing agile systems so that individual schemes can be replaced quickly" (evidence note §1). The decision below would be the same without them.
+
+**Decision.**
+
+1. **Accepted-algorithm set (replaces the minimum algorithm class in §5).** A verifier MUST accept, per issuer, a set of rotation algorithm tags. The set is verifier configuration. It is never read from a receipt.
+   - The set MUST be a non-empty subset of the verifier's allow-list (§1). An empty set, or a tag that isn't on the allow-list, is a configuration error, and verification MUST fail.
+   - The default is every algorithm on the allow-list, so existing chains keep verifying. This matches the classical default minimum in §5.
+   - A single receipt MUST fail if the algorithm of its key (§2) is not in the set.
+   - Chain verification starts from a key: the genesis key the caller supplies (§2), or the key active at a migration trust anchor's position (item 3). The starting key's algorithm, and every algorithm the traversal rotates to after it, MUST be in the set. Receipts before a migration trust anchor are fixed by hash linkage from genesis to the anchor (§5), and their algorithms don't need to be in the set.
+
+   A chain that started on an algorithm since removed from the set therefore verifies only from a migration trust anchor at or after the rotation that left it. This stops the first attack in §5: a chain forged under a broken algorithm that rotates to an attacker's key under an accepted algorithm fails, because its starting key is outside the set.
+
+   Removing `ed25519` from the set does what a post-quantum minimum class did: classical chains and classical single receipts fail, and a migrated chain needs its migration trust anchor. Removing a post-quantum algorithm works the same way.
+2. **Rotation order (replaces the class order in §4).** The allow-list gives each algorithm its permitted successors, the algorithms a `key_rotated` receipt may hand over to. A rotation that keeps the algorithm, such as refreshing a hybrid key, is always permitted.
+   - A `key_rotated` receipt whose `new_algorithm` is not the active algorithm or one of its permitted successors MUST fail.
+   - Apart from same-algorithm rotation, the successor relation MUST be acyclic, so a chain can't return to an algorithm it has left. Migration stays one-way.
+   - Today `ed25519` has the hybrid tag as its only successor, and the hybrid tag has none. A rotation from the hybrid to `ed25519` fails whichever key the chain started on, as it does under §4 now.
+   - The spec text gives the relation next to the allow-list. A new algorithm joins it with its predecessors stated.
+
+   §4's first bullet is unchanged in effect: a receipt whose `proof.type` maps to anything other than the active algorithm fails (§3). As in §4, both checks use the verifier's own traversal state.
+3. **Migration trust anchor (§5) as a chain position.** The anchor becomes `(chain_id, sequence, receipt hash)`: a trusted position in the chain. It replaces §5's `(chain_id, sequence, rotation receipt hash, hybrid public key)`.
+   - A chain whose receipt at `sequence` doesn't have that hash MUST fail.
+   - Verification from the anchor uses the key active at that position. The verifier reads it from the receipts the anchor fixes, through the latest `key_rotated` receipt at or before `sequence`. SHA-256 hash linkage fixes those receipts, so the key needs no separate field: §5's public-key field repeated what the rotation receipt already carries.
+   - The position needn't be the rotation receipt itself. Any position at or after the rotation works. A position before it leaves the starting key on the old algorithm, which item 1 rejects when that algorithm is outside the set.
+   - Where a verifier obtains an anchor is outside the spec. Out-of-band configuration is one source. Others can be added without a spec change, such as a checkpoint signed by a key that doesn't depend on the chain's algorithm.
+   - The name "migration trust anchor" stays. The rest of §5 stands, including the requirement to check hash linkage from genesis to the anchor.
+4. **Checkpoints (§6).**
+   - A checkpoint MUST be signed with the algorithm that is active in the chain at the checkpoint's sequence. §6 already has the daemon sign checkpoints with the active key, so any other algorithm means a forgery or a fault.
+   - §6's conditional rules apply once a verifier holds a migration trust anchor, or an accepted set narrower than the allow-list. They generalise from "classical checkpoint" to a checkpoint signed with an algorithm that is outside the set or that the chain has since left. Such a checkpoint counts only if its sink assigned it a time before the rotation that left that algorithm was anchored.
+
+   The SLH-DSA-checkpoint amendment, still to be drafted, builds on these rules.
+5. **Classes become descriptive.** "Classical" and "post-quantum" remain as labels in this ADR and in the spec's description of each algorithm. No verification rule depends on them.
+6. **Formal model (§7).**
+   - Algorithms become atoms. The adversary can enlarge the signed set for keys of any algorithm in a `Broken` set that the solver chooses freely. This replaces the fixed rule that only `Classical` keys are forgeable, so the model also covers a broken post-quantum algorithm.
+   - `MinimumClass_Enforced` becomes `AcceptedSet_Enforced`. When the accepted set is disjoint from `Broken`, a single receipt under a broken algorithm fails, and so does a chain verified from a genesis key under a broken algorithm, including one that rotates to an attacker's key under an accepted algorithm.
+   - `Downgrade_Detected` and `RotateBack_Detected` cover any rotation to an algorithm that isn't a permitted successor, including a hybrid-genesis chain rotating to `ed25519`.
+   - A new check, `CheckpointAlgorithm_Enforced`: a checkpoint signed with an algorithm other than the one active at its sequence fails.
+   - The expected-SAT fork `run` stays: a fork before a rotation survives without an external anchor or migration trust anchor, whichever algorithm is broken.
+7. **Spec text (§8).** §4.3.3 and §7.3.7 carry the successor relation with the allow-list. §7.3.7 and §7.8 steps 2–3 use the accepted set where §8 lists the minimum class. §7.8 defines the migration trust anchor as a chain position (item 3), without limiting where a verifier obtains it. The spec text defines the configuration: per-issuer sets, the default, and the error for an empty set or unknown tag. It may define named presets, such as "every post-quantum algorithm on the allow-list", if each preset expands to a fixed list of tags when the verifier is configured. This ADR's references to the minimum class read as follows:
+   - "a post-quantum minimum class" and "sets the issuer's minimum class to post-quantum" (§5's last paragraph, §6, *Consequences*) mean an accepted set that excludes `ed25519`;
+   - every other "minimum class" (§5, §8, the note after open decision 1's options) means the accepted-algorithm set.
+8. **Vectors (*Consequences*).** The minimum-class, downgrade and rotate-back vectors are replaced by:
+   - a classical chain and a classical single receipt, rejected under a set without `ed25519`;
+   - an Ed25519 → hybrid chain under a set without `ed25519`: rejected when verified from its Ed25519 genesis key, including when the rotation hands over to an attacker-chosen hybrid key, and accepted from a migration trust anchor at the rotation or at a later position;
+   - a hybrid-genesis chain rotating to `ed25519`, rejected under the default set;
+   - a rotation back to an algorithm the chain has left, rejected;
+   - a migration trust anchor whose receipt hash doesn't match the chain at its sequence, rejected;
+   - an Ed25519 checkpoint for a sequence where the chain is on the hybrid, rejected;
+   - a verifier configured with an empty set or an unknown tag, failing.
+
+   A vector that retires a post-quantum algorithm needs a second one on the allow-list. It is added with that algorithm.
+
+**Costs, accepted.**
+
+- A relying party that wants "post-quantum only" lists the algorithms and updates the list when one is added. Presets reduce this, but each expands to a fixed list.
+- Each new algorithm needs its place in the successor relation decided in the spec text.
+- A relying party that drops an algorithm needs migration trust anchors for chains that started on it. Under the class ordering it was unclear whether a migrated chain still verified from its Ed25519 genesis key under a post-quantum minimum. Here it doesn't.
+- An issuer that leaves an algorithm can't return to it within one chain. It starts a new chain instead.
+- The formal model's adversary has a larger search space, so checks may take longer to run.
+
+**Not changed by this amendment.**
+
+- Allow-list dispatch (§1), the starting algorithm from the key (§2), migration through `key_rotated` and the Ed25519 reuse check (§3). Migration stays one-way.
+- The migration trust anchor's purpose and the hash-linkage requirement (§5); checkpoint `ctx` separation and sink-time ordering (§6).
+- Decision 1, the ML-DSA-65 + Ed25519 composite. The evidence note (§1, §5) found no reason to revisit it.
+
+**Revisit trigger.** When a second post-quantum signature algorithm is proposed for the allow-list, decide its place in the successor relation, check that these rules cover retirement of either algorithm, and add the retirement vector.
 
 ## Related ADRs
 
