@@ -308,7 +308,7 @@ The November 2026 lattice results give independent support. CIRG recommends "des
    - The set MUST be a non-empty subset of the verifier's allow-list (§1). An empty set, or a tag that isn't on the allow-list, is a configuration error, and verification MUST fail.
    - The default is every algorithm on the allow-list, so existing chains keep verifying. This matches the classical default minimum in §5.
    - A single receipt MUST fail if the algorithm of its key (§2) is not in the set.
-   - Chain verification starts from a key: the genesis key the caller supplies (§2), or the key recorded in a migration trust anchor (§5). The starting key's algorithm, and every algorithm the traversal rotates to after it, MUST be in the set. Receipts before a migration trust anchor are fixed by hash linkage from genesis to the anchor (§5), and their algorithms don't need to be in the set.
+   - Chain verification starts from a key: the genesis key the caller supplies (§2), or the key active at a migration trust anchor's position (item 3). The starting key's algorithm, and every algorithm the traversal rotates to after it, MUST be in the set. Receipts before a migration trust anchor are fixed by hash linkage from genesis to the anchor (§5), and their algorithms don't need to be in the set.
 
    A chain that started on an algorithm since removed from the set therefore verifies only from a migration trust anchor at or after the rotation that left it. This stops the first attack in §5: a chain forged under a broken algorithm that rotates to an attacker's key under an accepted algorithm fails, because its starting key is outside the set.
 
@@ -320,7 +320,12 @@ The November 2026 lattice results give independent support. CIRG recommends "des
    - The spec text gives the relation next to the allow-list. A new algorithm joins it with its predecessors stated.
 
    §4's first bullet is unchanged in effect: a receipt whose `proof.type` maps to anything other than the active algorithm fails (§3). As in §4, both checks use the verifier's own traversal state.
-3. **Migration trust anchor (§5).** The anchor records the incoming public key, and the key's type gives its algorithm (§2). "Hybrid public key" in §5 becomes "incoming public key". The rest of §5 stands.
+3. **Migration trust anchor (§5) as a chain position.** The anchor becomes `(chain_id, sequence, receipt hash)`: a trusted position in the chain. It replaces §5's `(chain_id, sequence, rotation receipt hash, hybrid public key)`.
+   - A chain whose receipt at `sequence` doesn't have that hash MUST fail.
+   - Verification from the anchor uses the key active at that position. The verifier reads it from the receipts the anchor fixes, through the latest `key_rotated` receipt at or before `sequence`. SHA-256 hash linkage fixes those receipts, so the key needs no separate field: §5's public-key field repeated what the rotation receipt already carries.
+   - The position needn't be the rotation receipt itself. Any position at or after the rotation works. A position before it leaves the starting key on the old algorithm, which item 1 rejects when that algorithm is outside the set.
+   - Where a verifier obtains an anchor is outside the spec. Out-of-band configuration is one source. Others can be added without a spec change, such as a checkpoint signed by a key that doesn't depend on the chain's algorithm.
+   - The name "migration trust anchor" stays. The rest of §5 stands, including the requirement to check hash linkage from genesis to the anchor.
 4. **Checkpoints (§6).**
    - A checkpoint MUST be signed with the algorithm that is active in the chain at the checkpoint's sequence. §6 already has the daemon sign checkpoints with the active key, so any other algorithm means a forgery or a fault.
    - §6's conditional rules apply once a verifier holds a migration trust anchor, or an accepted set narrower than the allow-list. They generalise from "classical checkpoint" to a checkpoint signed with an algorithm that is outside the set or that the chain has since left. Such a checkpoint counts only if its sink assigned it a time before the rotation that left that algorithm was anchored.
@@ -333,14 +338,15 @@ The November 2026 lattice results give independent support. CIRG recommends "des
    - `Downgrade_Detected` and `RotateBack_Detected` cover any rotation to an algorithm that isn't a permitted successor, including a hybrid-genesis chain rotating to `ed25519`.
    - A new check, `CheckpointAlgorithm_Enforced`: a checkpoint signed with an algorithm other than the one active at its sequence fails.
    - The expected-SAT fork `run` stays: a fork before a rotation survives without an external anchor or migration trust anchor, whichever algorithm is broken.
-7. **Spec text (§8).** §4.3.3 and §7.3.7 carry the successor relation with the allow-list. §7.3.7 and §7.8 steps 2–3 use the accepted set where §8 lists the minimum class. The spec text defines the configuration: per-issuer sets, the default, and the error for an empty set or unknown tag. It may define named presets, such as "every post-quantum algorithm on the allow-list", if each preset expands to a fixed list of tags when the verifier is configured. This ADR's references to the minimum class read as follows:
+7. **Spec text (§8).** §4.3.3 and §7.3.7 carry the successor relation with the allow-list. §7.3.7 and §7.8 steps 2–3 use the accepted set where §8 lists the minimum class. §7.8 defines the migration trust anchor as a chain position (item 3), without limiting where a verifier obtains it. The spec text defines the configuration: per-issuer sets, the default, and the error for an empty set or unknown tag. It may define named presets, such as "every post-quantum algorithm on the allow-list", if each preset expands to a fixed list of tags when the verifier is configured. This ADR's references to the minimum class read as follows:
    - "a post-quantum minimum class" and "sets the issuer's minimum class to post-quantum" (§5's last paragraph, §6, *Consequences*) mean an accepted set that excludes `ed25519`;
    - every other "minimum class" (§5, §8, the note after open decision 1's options) means the accepted-algorithm set.
 8. **Vectors (*Consequences*).** The minimum-class, downgrade and rotate-back vectors are replaced by:
    - a classical chain and a classical single receipt, rejected under a set without `ed25519`;
-   - an Ed25519 → hybrid chain under a set without `ed25519`: rejected when verified from its Ed25519 genesis key, including when the rotation hands over to an attacker-chosen hybrid key, and accepted from its migration trust anchor;
+   - an Ed25519 → hybrid chain under a set without `ed25519`: rejected when verified from its Ed25519 genesis key, including when the rotation hands over to an attacker-chosen hybrid key, and accepted from a migration trust anchor at the rotation or at a later position;
    - a hybrid-genesis chain rotating to `ed25519`, rejected under the default set;
    - a rotation back to an algorithm the chain has left, rejected;
+   - a migration trust anchor whose receipt hash doesn't match the chain at its sequence, rejected;
    - an Ed25519 checkpoint for a sequence where the chain is on the hybrid, rejected;
    - a verifier configured with an empty set or an unknown tag, failing.
 
