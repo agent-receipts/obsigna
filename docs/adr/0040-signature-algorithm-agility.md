@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval.
+Accepted (2026-12-05). The three decisions under *Open decisions* were recorded on 2026-12-03, and review findings were applied before acceptance. Implementation follows the spec and repo changes in §8, each of which needs its own human approval. A proposed amendment of 2026-12-05 revises open decision 3 (see *Amendments*).
 
 Tracking: epic [#32](https://github.com/agent-receipts/obsigna/issues/32); this ADR is [#1210](https://github.com/agent-receipts/obsigna/issues/1210).
 
@@ -184,7 +184,7 @@ Consequences:
 - **Option A: before Post 3.** This stops harvest-now-decrypt-later exposure from accruing at the earliest point, and the demo could state that disclosures are post-quantum-confidential. The costs: a spec and context bump close to the demo, an earlier forced answer to open decision 2 (ML-KEM in TS), and building against draft-ietf-hpke-pq codepoints that may still move.
 - **Option B: v1.** This batches the spec and context bump with Phase 2 (this ADR), and gives draft-ietf-hpke-pq more time to settle. The cost is that every disclosure sealed until v1 stays HNDL-exposed permanently. Re-sealing isn't possible, for two reasons: the daemon can't decrypt past envelopes (ADR-0012), and an envelope sits inside the signed, hash-chained receipt body, so replacing it would break the chain.
 
-**Decision (2026-12-03): Option B.** Phase 1 ships with v1, batched with this ADR's spec and context bump. Reasons:
+**Decision (2026-12-03): Option B.** Phase 1 ships with v1, batched with this ADR's spec and context bump. *The 2026-12-05 amendment proposes revising this decision; see* Amendments. Reasons:
 
 - Post 3 is no longer planned, so Option A's deadline doesn't exist.
 - Harvest-now-decrypt-later needs an attacker who can copy the envelopes. `obsigna-daemon --init` turns parameter disclosure on by default (PR #882), and response disclosure (`--response-disclosure`) seals with X25519 too, so envelopes are being sealed today. In the known deployments, including the maintainer's own, receipts stay on the machine that produced them. Checkpoint anchoring exports only chain-head hashes, not receipts, so it doesn't carry envelopes off the machine.
@@ -221,6 +221,60 @@ These public test sets cover hybrid-signature verification for other formats. Ci
 - [holistis/pq-receipt-vectors](https://github.com/holistis/pq-receipt-vectors): accept/refuse vectors for classical plus post-quantum receipts, with an attack battery (strip, duplicate, relabel, swap, splice).
 - [eltociear/pqam](https://github.com/eltociear/pqam): ML-DSA and hybrid-AND signed mandates, with each signature bound to the whole signer set.
 - [chopmob-cloud/ap2-pq-conformance](https://github.com/chopmob-cloud/ap2-pq-conformance): cross-scheme fixtures for AP2 payment mandates whose signed input carries the required signer set.
+
+## Amendments
+
+### 2026-12-05: Amendment: Phase 1 (#1209) ships ahead of v1 (revises open decision 3)
+
+**Status of this amendment:** *Proposed.* Sources: [evidence note](discussions/0040-pq-evidence-2026-12.md).
+
+**Decision.** Phase 1, the hybrid X25519 + ML-KEM-768 HPKE suite for disclosure envelopes ([#1209](https://github.com/agent-receipts/obsigna/issues/1209)), is no longer batched with v1 or with this ADR's §8 signature changes. It ships as soon as it is ready, with its own spec minor bump and context version. Everything else in decision 3 is unchanged: the old suite becomes decrypt-only (#1209 scope), and the docs caveat ([#1244](https://github.com/agent-receipts/obsigna/issues/1244)) stays until Phase 1 ships.
+
+**Why.** The argument rests on two properties of the current design and holds without any threat report.
+
+- **Disclosure envelopes are the one asset where a weakness in a single primitive can't be repaired afterwards.**
+  - A signature algorithm can be migrated forward (§3–§5). Receipts made before a break stay fixed by SHA-256 hash linkage and external anchors.
+  - An envelope can't be re-sealed. The daemon can't decrypt past envelopes (ADR-0012), and an envelope sits inside the signed, hash-chained receipt body, so replacing it would break the chain.
+  - Every envelope sealed today depends on X25519 alone. Every envelope sealed before Phase 1 ships stays that way permanently.
+- **A hybrid KEM holds if either component holds.**
+  - If structured lattices weaken, X25519 still protects the envelope. If X25519 weakens, ML-KEM-768 still does.
+  - Adopting it removes a single point of failure without requiring a guess about which component fails first.
+  - This is the reasoning this ADR already uses to prefer a hybrid signature over ML-DSA alone (*Alternatives considered*: "Hybrid fails only if both halves fail").
+
+**Why now.** Decision 3 accepted gaps in its local-only premise: backups, cloud sync, and SDK stores written anywhere. It accepted them on the assumption that exploiting envelopes needs a cryptographically relevant quantum computer, a distant event. As of December 2026 that assumption is less certain.
+
+- **The 2026-12-02 statement by ONCD, NSA and CISA** ([CISA](https://www.cisa.gov/news-events/news/joint-statement-recent-advances-cryptographic-and-cybersecurity-capabilities)) says that "American SI companies have disclosed discoveries that impact the security of some cryptography currently in use". It also says that these "do not present an immediate and widespread threat". It names no algorithm.
+- **The accompanying NSA advisory (PP-26-4956)** tells operators to inventory algorithms not approved under CNSA 2.0 or CNSA 1.0. Its examples include elliptic curves other than P-384 and P-521, and EdDSA. It accepts hybrid key exchange configured per RFC 10024.
+  - The advisory's PDF was not publicly retrievable on 2026-12-05. Its wording here comes from published quotes, mainly Filippo Valsorda's ([post](https://words.filippo.io/nsa-advisory/)).
+- **No classical attack on Curve25519 had been disclosed** as of 2026-12-05.
+  - Valsorda reads the advisory as implying that 256-bit curves "are likely broken or significantly weaker than we thought". He calls this reading between the lines.
+  - CNSA 1.0 never approved P-256 or Curve25519 in the first place, so the advisory's list is also consistent with existing policy.
+- **The November 2026 structured-lattice results** ([papers](https://github.com/anthropics/formal-math/tree/main/lattices), [CIRG assessment](https://cirg.org/statements/1/)) don't reach ML-KEM at standard parameters. CIRG estimates that even "2^1000 quantum operations would be far below its cost for the smallest parameter sets", because the attack scales with ring degree, which ML-KEM fixes at 256. The ML-KEM-768 component is therefore sound by current evidence, and the hybrid covers the residual risk on either side.
+
+These reports are the reason to stop waiting for v1 before removing a single point of failure whose loss would be permanent. This amendment treats neither as evidence that X25519 is broken.
+
+**Costs, accepted.**
+
+- Two spec and context bumps, Phase 1 and later §8, instead of one batched bump.
+- An earlier commitment to an HPKE KEM codepoint while draft-ietf-hpke-pq may still be moving.
+- An earlier answer to the TypeScript runtime floor, the cost decision 3 listed under Option A. `sdk/ts` declares `node >=22.11.0`, and Node 22 has no ML-KEM in `node:crypto`. If Phase 1 uses `node:crypto`, the `engines` floor rises with Phase 1, to the `>=24.8.0` chosen in open decision 2 or to the first version with ML-KEM if that is later. The raise needs its own sdk-ts release note.
+
+**Not changed by this amendment.**
+
+- X25519 stays as the classical component. No move to X448 or P-384.
+- The signature decisions (§1–§8) and the hold on the §8 spec text are separate.
+- ML-KEM-768 rather than ML-KEM-1024 is not revisited here. CIRG's advice to "choose the highest security level each application can support" deserves its own decision.
+
+**To verify before the spec text is written.** Each item needs a primary source:
+
+- the current status and revision of draft-ietf-hpke-pq, and the codepoint and combiner #1209 would pin;
+- native ML-KEM-768 support in each SDK's stack:
+  - Go: `crypto/mlkem`, or the HPKE KEMs in the circl dependency the Go SDK already uses;
+  - TypeScript: the first Node version with ML-KEM-768 in `node:crypto`, checked against open decision 2's `>=24.8.0` floor (the TS HPKE is a hand-written RFC 9180 implementation on `node:crypto`);
+  - Python: pyca `cryptography` (also a hand-written RFC 9180 implementation);
+- cross-SDK vectors for the hybrid suite, including decrypt-only handling of the old suite.
+
+**Revisit trigger.** Decision 3's original trigger was receipts carrying envelopes leaving the machine. This amendment supersedes that trigger, because Phase 1 no longer waits on it.
 
 ## Related ADRs
 

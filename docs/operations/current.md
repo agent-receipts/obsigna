@@ -18,6 +18,8 @@
 
 ## Last updated
 
+`2026-12-05` — **ADR-0040 §8 spec text on hold; decision-3 amendment proposed.** A primary-source review covered the November 2026 structured-lattice results (Anthropic papers, CIRG assessment) and the 2026-12-02 ONCD/NSA/CISA statement. Its conclusion: ADR-0040's algorithm choice stands, but write two amendments before the §8 spec text. The first replaces the two-class minimum with an accepted-algorithm set, so a post-quantum algorithm can be retired. The second covers SLH-DSA-signed checkpoints, as a lattice-free backstop. Separately, an ADR-0040 amendment proposes shipping #1209 (hybrid KEM disclosure) ahead of v1, because a hybrid holds whichever component fails and sealed envelopes can't be re-sealed.
+
 `2026-12-05` — **ADR-0040 accepted; spec 0.7.0 released.** The post-quantum design is decided (RFC 10073 composite proof profile, TS floor `node >=24.8.0`, hybrid KEM disclosure at v1), so the next foreground work is the ADR-0040 §8 spec and schema changes, which need Otto's approval. Spec 0.7.0 (ADR-0041 grant validity and scope, per-role `issuer.type`, §7.10 key custody, context v4) shipped with sdk/go 0.25.0, sdk-ts 0.18.0, sdk-py 0.17.0 and obsigna 0.32.0. The disclosure docs now carry the post-quantum caveat (#1246). The Post 3 milestone is retired (#1245).
 
 `2026-11-25` — **Post-quantum migration reopens v1.** A quantum-exposure audit reopened #32 as an epic, with sub-issues #1208–#1211 and #484 linked. Two new v1 blockers follow from ADR-0001's "agility is a v1 prerequisite" and from harvest-now-decrypt-later exposure of disclosure envelopes: #1209 (hybrid KEM disclosure) and #1210 (ADR-0040 agility). The "declare v1" call below waits on them.
@@ -26,7 +28,9 @@
 
 ## Decisions blocked on Otto
 
-- **ADR-0040 §8 spec and schema changes.** ADR-0040 was accepted on 2026-12-05 (#1212). Its §8 lists the spec changes, each needing human approval: §4.3.3, §7.2, §7.3 step 2a, §7.3.7, §7.7 step 4, §7.8 steps 2–3, §10 items 2 and 8, plus `spec/schema/agent-receipt.schema.json` and `formal/chain-invariants/spec-pins.json`. They need a spec minor bump and a new JSON-LD context version (ADR-0021). The values the ADR leaves to the spec text: the `proof.type` name, the receipt and checkpoint `ctx` strings, the rotation algorithm tag, the composite key encoding and its SPKI OID, and the `did:key` multicodec (ADR-0007). This is the gate for all post-quantum code.
+- **ADR-0040 decision-3 amendment (proposed 2026-12-05).** Ship #1209 ahead of v1 with its own spec and context bump. Accept or reject it. Once accepted, the docs that say the hybrid suite "ships with v1" need updating: `docs/threat-model.md`, `ROADMAP.md`, the parameter-disclosure and agent-receipt-schema spec pages, and the daemon-setup page.
+- **ADR-0040 amendments before §8 (not yet drafted).** (1) An accepted-algorithm set replacing the two-class minimum (§4/§5). (2) SLH-DSA-signed checkpoints. Checkpoints are Go-only; Go's stdlib has no SLH-DSA, but the existing circl dependency does. The §8 spec text waits on both.
+- **ADR-0040 §8 spec and schema changes** — on hold until the two amendments above are settled. ADR-0040 was accepted on 2026-12-05 (#1212). Its §8 lists the spec changes, each needing human approval: §4.3.3, §7.2, §7.3 step 2a, §7.3.7, §7.7 step 4, §7.8 steps 2–3, §10 items 2 and 8, plus `spec/schema/agent-receipt.schema.json` and `formal/chain-invariants/spec-pins.json`. They need a spec minor bump and a new JSON-LD context version (ADR-0021). The values the ADR leaves to the spec text: the `proof.type` name, the receipt and checkpoint `ctx` strings, the rotation algorithm tag, the composite key encoding and its SPKI OID, and the `did:key` multicodec (ADR-0007). This is the gate for all post-quantum code.
 - **Declare v1.** No longer engineering-complete: it waits on #1209 and #1210. When those ship, what remains is a decision plus a release act:
   1. **Version-label call** — spec is at `0.7.0`, sdk/go `0.25.0`, sdk-ts `0.18.0`, sdk-py `0.17.0`, obsigna `0.32.0`. Decide what carries the 1.0 stamp: spec → 1.0.0 only / coordinated 1.0 across everything / positioning-only declaration keeping 0.x numbers.
   2. **v1 limitations statement** — mostly assembled already in `docs/threat-model.md`; consolidate the deferred gaps (v1.5: #482/#483/#484/#492/#731/#1211; v2: #481/#485; out-of-scope: #151) into one explicit "known limitations" note.
@@ -37,12 +41,12 @@
 
 ## Active nodes (DAG)
 
-- **Spec changes for ADR-0040** — `state: open`, `farmable: no` (blocked on Otto, above). Depends on ADR-0040 (shipped, #1212).
+- **Spec changes for ADR-0040** — `state: blocked`, `farmable: no` (waits on the two ADR-0040 amendments, then Otto, above). Depends on ADR-0040 (shipped, #1212).
 - **#1210 — PQ Phase 2: signature algorithm agility** in all three SDKs, the daemon and the web verifier — `state: open`, `farmable: yes` once the spec changes merge. Depends on the spec changes. Must ship with the cross-SDK vectors ADR-0040 lists under *Consequences*. The issue title still says "open decisions"; retitle it.
-- **#1209 — PQ Phase 1: hybrid X25519 + ML-KEM-768 disclosure suite** — `state: open`. Ships with v1, batched with the same spec and context bump (ADR-0040 decision 3). Revisit the timing if receipts carrying disclosure envelopes start leaving the machine.
+- **#1209 — PQ Phase 1: hybrid X25519 + ML-KEM-768 disclosure suite** — `state: open`. Under ADR-0040 decision 3 it ships with v1. The proposed 2026-12-05 amendment would ship it ahead of v1, with its own spec and context bump. Before the spec text, verify the draft-ietf-hpke-pq status and codepoint, and native ML-KEM-768 support in all three SDK stacks.
 - **#1243 — outside run of the grounded-tier corpus** — `state: waiting (external)`. stafordtituss (AMEP) runs `cross-sdk-tests/grounded_tier_vectors.json` on their side and reports differences on #1243, naming the corpus commit. Review each reported difference; open a separate issue only when one of us thinks it's real.
 
-In-flight PRs: none.
+In-flight PRs: #1248 (ADR-0040 decision-3 amendment, evidence note).
 
 ---
 
@@ -69,7 +73,7 @@ Collapsed record of closures that completed in this window. Detail lives in the 
 
 ## Next farmable (computed)
 
-As of `2026-12-05`: **no farmable code nodes.** The next foreground work is Otto's approval of the ADR-0040 §8 spec changes; #1210 becomes farmable once they merge, and #1209 rides the same spec bump.
+As of `2026-12-05`: **no farmable code nodes.** The next foreground work is Otto's decision on the ADR-0040 decision-3 amendment, then the two ADR-0040 amendments that gate the §8 spec text. #1210 becomes farmable once the §8 changes merge. #1209 becomes farmable once its timing is settled and its spec text is approved.
 
 Small items an agent can pick up meanwhile: retitle #1210, #1218 (flaky macOS test), and the repo-hygiene items above.
 
@@ -78,7 +82,7 @@ The next *bodies* of work, once Otto sequences them, are background clusters tha
 - **ADR-0027 opensandbox cluster:** #768/#770–#774.
 - **Reliability / storage:** #739, #729, #730, #762.
 
-Foreground decisions pending Otto: the ADR-0040 spec changes (headline), declare v1 (after #1209/#1210), #803 (rebrand leftovers).
+Foreground decisions pending Otto: the ADR-0040 decision-3 amendment and the two pre-§8 amendments (headline), declare v1 (after #1209/#1210), #803 (rebrand leftovers).
 
 ---
 
