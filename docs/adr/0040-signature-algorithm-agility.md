@@ -259,6 +259,7 @@ These reports are the reason to stop waiting for v1 before removing a single poi
 
 - Two spec and context bumps, Phase 1 and later §8, instead of one batched bump.
 - An earlier commitment to an HPKE KEM codepoint while draft-ietf-hpke-pq may still be moving.
+- An earlier answer to the TypeScript runtime floor, the cost decision 3 listed under Option A. `sdk/ts` declares `node >=22.11.0`, and Node 22 has no ML-KEM in `node:crypto`. If Phase 1 uses `node:crypto`, the `engines` floor rises with Phase 1, to the `>=24.8.0` chosen in open decision 2 or to the first version with ML-KEM if that is later. The raise needs its own sdk-ts release note.
 
 **Not changed by this amendment.**
 
@@ -271,7 +272,7 @@ These reports are the reason to stop waiting for v1 before removing a single poi
 - the current status and revision of draft-ietf-hpke-pq, and the codepoint and combiner #1209 would pin;
 - native ML-KEM-768 support in each SDK's stack:
   - Go: `crypto/mlkem`, or the HPKE KEMs in the circl dependency the Go SDK already uses;
-  - TypeScript: `node:crypto` under the existing `engines` floor (the TS HPKE is a hand-written RFC 9180 implementation on `node:crypto`);
+  - TypeScript: the first Node version with ML-KEM-768 in `node:crypto`, checked against open decision 2's `>=24.8.0` floor (the TS HPKE is a hand-written RFC 9180 implementation on `node:crypto`);
   - Python: pyca `cryptography` (also a hand-written RFC 9180 implementation);
 - cross-SDK vectors for the hybrid suite, including decrypt-only handling of the old suite.
 
