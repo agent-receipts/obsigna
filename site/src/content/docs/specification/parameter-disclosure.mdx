@@ -27,6 +27,8 @@ The hash is authoritative for integrity — it binds the signed receipt to the e
 Hash-only is the right choice for most deployments. Tamper-evidence does not depend on disclosure being enabled — the chain stays fully verifiable either way.
 </Aside>
 
+A bare daemon with no configuration discloses nothing. `obsigna-daemon --init`, the one-step setup, is different: it generates a forensic key pair and writes a starter config with parameter disclosure **on**, so a fresh install records recoverable parameters. Read [Not post-quantum-confidential yet](#not-post-quantum-confidential-yet) before keeping that default.
+
 ## The disclosure envelope
 
 When disclosure is enabled and the daemon is given a forensic X25519 public key, it encrypts each qualifying parameters object and attaches the result as `parameters_disclosure`:
@@ -91,6 +93,16 @@ All binary fields (`enc`, `ct`) are unpadded base64url (no `=`, `+`, or `/`). Th
 The `parameters_hash` is always present, whether or not disclosure is enabled. The envelope is additive metadata; removing it has no effect on chain verification.
 
 For the full field reference, see the [Agent Receipt Schema — `parameters_disclosure` envelope](/specification/agent-receipt-schema/#parameters_disclosure-envelope-hpke).
+
+### Not post-quantum-confidential yet
+
+<Aside type="caution">
+Envelopes are sealed with X25519, which a large enough quantum computer could break. An attacker who copies receipts today could store them and decrypt the disclosed parameters later ("harvest now, decrypt later"). This applies to `parameters_disclosure` and to `response_disclosure`.
+
+A hybrid X25519 + ML-KEM-768 suite that closes this gap is planned for v1 ([#1209](https://github.com/agent-receipts/obsigna/issues/1209), [ADR-0040](https://github.com/agent-receipts/obsigna/blob/main/docs/adr/0040-signature-algorithm-agility.md) decision 3). Envelopes sealed before then stay exposed, because they can't be re-sealed: they sit inside the signed, hash-chained receipt body.
+
+Until then, if a disclosed parameter or response must stay secret for years, keep the receipts that carry envelopes on the machine that produced them. Don't export them, share them with auditors, back them up or sync them off the machine, or send them to an external sink. This applies equally to stores written by the TypeScript and Python SDKs, wherever they live. If that isn't workable, use hash-only mode for those actions (`parameter_disclosure = false`, and leave `response_disclosure` unset). See the [threat model](https://github.com/agent-receipts/obsigna/blob/main/docs/threat-model.md#quantum-adversary).
+</Aside>
 
 ## Two keys, two purposes
 
@@ -250,4 +262,5 @@ Public keys can rotate freely — configure the daemon with a new forensic publi
 | Attacker modifies the ciphertext in the database | Yes | Ed25519 signature over the full receipt (including `parameters_disclosure`) detects any tampering |
 | Forensic responder forges a receipt | No (by design) | Signing and forensic keys are separate; the forensic private key has no signing capability |
 | Disclosure gap caused by an encryption failure | Mitigated | Encrypt-failure falls back to hash-only; the receipt is stored and the chain stays valid |
+| Attacker stores envelopes now and decrypts them with a future quantum computer | No, until v1 | X25519 isn't post-quantum; the hybrid ML-KEM suite ships with v1 (#1209). Keep receipts with envelopes on the machine meanwhile — see [Not post-quantum-confidential yet](#not-post-quantum-confidential-yet) |
 | PII leakage via plaintext window | Mitigated (daemon mode) | Daemon minimises the plaintext window to a single process that doesn't hold the signing key; SDK-direct mode keeps it in the agent process |

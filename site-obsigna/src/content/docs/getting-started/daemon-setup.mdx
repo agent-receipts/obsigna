@@ -269,6 +269,10 @@ obsigna receipt disclose 42 --json               # as JSON
 
 `disclose` reads the forensic **private** key (default `~/.local/share/agent-receipts/forensic.key`; override with `--key` or `AGENTRECEIPTS_FORENSIC_KEY`) and decrypts the envelope locally — the plaintext is never written back to the store.
 
+:::caution[Not post-quantum-confidential yet]
+Disclosure envelopes are sealed with X25519, which a future quantum computer could break, so anyone who copies your receipts today could decrypt the parameters, and the tool responses if you enabled `response_disclosure`, later. The post-quantum suite ships with v1 ([#1209](https://github.com/agent-receipts/obsigna/issues/1209)). Until then, if the parameters must stay secret for years, keep `receipts.db` on this machine: don't export it, share it, or back it up or sync it elsewhere. Otherwise turn disclosure off (`parameter_disclosure = false`, and leave `response_disclosure` unset). Details are on the [Parameter Disclosure](https://agentreceipts.ai/specification/parameter-disclosure/#not-post-quantum-confidential-yet) page.
+:::
+
 ### Choosing a disclosure policy
 
 `parameter_disclosure` selects *which* actions disclose. `--init` writes `"true"` (every action) so a fresh install shows everything; narrow it by editing `daemon.toml` (or the `--parameter-disclosure` flag / `AGENTRECEIPTS_PARAMETER_DISCLOSURE`):
