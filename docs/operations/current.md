@@ -18,77 +18,67 @@
 
 ## Last updated
 
-`2026-11-25` — **Post-quantum migration reopens v1.** A quantum-exposure audit reopened #32 as an epic, with sub-issues #1208–#1211 and #484 linked. Two new v1 blockers follow from ADR-0001's "agility is a v1 prerequisite" and from harvest-now-decrypt-later exposure of disclosure envelopes: #1209 (hybrid KEM disclosure) and #1210 (ADR-0040 agility). The "declare v1" call below now waits on them. The ADR-0040 decisions are listed under *Decisions blocked on Otto*.
+`2026-12-05` — **ADR-0040 accepted; spec 0.7.0 released.** The post-quantum design is decided (RFC 10073 composite proof profile, TS floor `node >=24.8.0`, hybrid KEM disclosure at v1), so the next foreground work is the ADR-0040 §8 spec and schema changes, which need Otto's approval. Spec 0.7.0 (ADR-0041 grant validity and scope, per-role `issuer.type`, §7.10 key custody, context v4) shipped with sdk/go 0.25.0, sdk-ts 0.18.0, sdk-py 0.17.0 and obsigna 0.32.0. The disclosure docs now carry the post-quantum caveat (#1246). The Post 3 milestone is retired (#1245).
 
-`2026-06-24` — **Active DAG is clear.** The two foreground closures both completed: forensic **response disclosure** shipped (#936 merged, #819 closed — Go SDK + daemon caught up to TS/Py, protocol bumped to 0.6.0/context v3), and the **checkpoint-anchoring** thread closed out (#932 crypto extraction + #933 browser-verifier wiring merged; #872 closed — its v1-relevant hardening shipped in #914, the v1.5 residue folded into #484). No open active nodes remain. **The headline "next" is now a decision, not code: declare v1** — see *Decisions blocked on Otto*. v1 is engineering-complete (all Post-3 + v1 blockers done, Signer/KeyProvider parity verified across SDKs, no open in-flight limitation).
-
-`2026-06-23` — **Reconciliation sweep after a two-week gap.** ~100 PRs merged since the prior `2026-06-08` snapshot retired the entire old active DAG (closures 0–2, wave-1/2 items, and all ADR-0024 verification gates had already shipped). The shipped detail for those is removed from this file (git + PRs are the record) and the live sections below are rebuilt around the work that is genuinely in flight. Headline: the **Obsigna brand split + dual-site docs** and the **ADR-0037 Go vanity-path migration** both completed; **grounded-principal** (ADR-0038) and **checkpoint anchoring** landed as features; release train carried sdk/go to **0.23.0** and the umbrella to **0.29.0**.
+`2026-11-25` — **Post-quantum migration reopens v1.** A quantum-exposure audit reopened #32 as an epic, with sub-issues #1208–#1211 and #484 linked. Two new v1 blockers follow from ADR-0001's "agility is a v1 prerequisite" and from harvest-now-decrypt-later exposure of disclosure envelopes: #1209 (hybrid KEM disclosure) and #1210 (ADR-0040 agility). The "declare v1" call below waits on them.
 
 ---
 
 ## Decisions blocked on Otto
 
-- **Post-quantum migration: ADR-0040 accepted 2026-12-05** (PR #1212, issue #1210). Next are the §8 spec and schema changes, each needing human approval, and the docs caveat #1244. (1) Proof shape: decided 2026-12-03, a profile of the RFC 10073 composite `id-MLDSA65-Ed25519-SHA512`, with a protocol `ctx`. (2) TS floor: decided 2026-12-03, raise `engines` to `node >=24.8.0`, no noble in the SDK. (3) Phase 1 hybrid KEM disclosure (#1209): decided 2026-12-03, ships with v1; revisit if receipts with disclosure envelopes start leaving the machine. Phase 1 and Phase 2 code can start once the spec changes are approved.
-- **Declare v1 (the headline).** v1 is engineering-complete and has no open in-flight limitation. What remains is a decision + a release act, not code:
-  1. **Version-label call** — spec is at `0.6.0`, SDKs at `0.x` (sdk-go 0.23.0, sdk-ts 0.15.0, sdk-py 0.14.0, umbrella 0.29.0). Decide what carries the 1.0 stamp: spec → 1.0.0 only / coordinated 1.0 across everything / positioning-only declaration keeping 0.x numbers.
-  2. **v1 limitations statement** — mostly assembled already in `docs/threat-model.md`; consolidate the deferred gaps (v1.5: #482/#483/#484/#492/#731; v2: #481/#485; out-of-scope: #151) into one explicit "known limitations" note.
+- **ADR-0040 §8 spec and schema changes.** ADR-0040 was accepted on 2026-12-05 (#1212). Its §8 lists the spec changes, each needing human approval: §4.3.3, §7.2, §7.3 step 2a, §7.3.7, §7.7 step 4, §7.8 steps 2–3, §10 items 2 and 8, plus `spec/schema/agent-receipt.schema.json` and `formal/chain-invariants/spec-pins.json`. They need a spec minor bump and a new JSON-LD context version (ADR-0021). The values the ADR leaves to the spec text: the `proof.type` name, the receipt and checkpoint `ctx` strings, the rotation algorithm tag, the composite key encoding and its SPKI OID, and the `did:key` multicodec (ADR-0007). This is the gate for all post-quantum code.
+- **Declare v1.** No longer engineering-complete: it waits on #1209 and #1210. When those ship, what remains is a decision plus a release act:
+  1. **Version-label call** — spec is at `0.7.0`, sdk/go `0.25.0`, sdk-ts `0.18.0`, sdk-py `0.17.0`, obsigna `0.32.0`. Decide what carries the 1.0 stamp: spec → 1.0.0 only / coordinated 1.0 across everything / positioning-only declaration keeping 0.x numbers.
+  2. **v1 limitations statement** — mostly assembled already in `docs/threat-model.md`; consolidate the deferred gaps (v1.5: #482/#483/#484/#492/#731/#1211; v2: #481/#485; out-of-scope: #151) into one explicit "known limitations" note.
   3. **Announcement / positioning** — optional; no demo post is planned.
-- **PR #708** (`doc-e2e persona fleet`) — scheduled CI that executes the documented journeys. Parked on Otto: repo secret + action-SHA pin + workflow `permissions` sign-off. Unchanged for weeks; decide to land-with-guardrails or close.
-- **Draft-PR triage** — review-or-close decisions on three idle drafts:
-  - **#532** hermes-agent plugin (open since 2026-05-22).
-  - **#442** blog: "One Chain, Two Channels, Zero Secrets".
-  - **#444** blog: "Native Tool Calls in the Audit Trail".
 - **#803** rebrand leftover — data paths, OS user, and env vars still say `agent-receipts`. User-facing; needs a call on whether to break the path/env contract now (migration shim) or defer to a major.
 
 ---
 
 ## Active nodes (DAG)
 
-**No open active nodes.** Both foreground closures completed (see the ledger below): forensic response disclosure (#819 → #936) and checkpoint anchoring (#932/#933 merged, #872 closed). The next foreground work is the **declare-v1 decision** under *Decisions blocked on Otto*, which is not a farmable code node.
+- **Spec changes for ADR-0040** — `state: open`, `farmable: no` (blocked on Otto, above). Depends on ADR-0040 (shipped, #1212).
+- **#1210 — PQ Phase 2: signature algorithm agility** in all three SDKs, the daemon and the web verifier — `state: open`, `farmable: yes` once the spec changes merge. Depends on the spec changes. Must ship with the cross-SDK vectors ADR-0040 lists under *Consequences*. The issue title still says "open decisions"; retitle it.
+- **#1209 — PQ Phase 1: hybrid X25519 + ML-KEM-768 disclosure suite** — `state: open`. Ships with v1, batched with the same spec and context bump (ADR-0040 decision 3). Revisit the timing if receipts carrying disclosure envelopes start leaving the machine.
+- **#1243 — outside run of the grounded-tier corpus** — `state: waiting (external)`. stafordtituss (AMEP) runs `cross-sdk-tests/grounded_tier_vectors.json` on their side and reports differences on #1243, naming the corpus commit. Review each reported difference; open a separate issue only when one of us thinks it's real.
 
-In-flight PRs (background, not blocking the DAG):
-- **#943** — `docs(threat-model): response disclosure is shipped` — flips the stale "not yet wired" note (interim #935 wording that #936 superseded). Docs-only, awaiting merge.
-- **#942** — `feat(sdk-ts): add target to the daemon emitter frame` — cross-SDK parity for `action.target` on the TS emitter (mirrors Go/hook). New work.
+In-flight PRs: none.
 
 ---
 
-## Recently shipped — ledger (`2026-06-08` → `2026-06-24`)
+## Recently shipped — ledger (`2026-11-25` → `2026-12-05`)
 
 Collapsed record of closures that completed in this window. Detail lives in the PRs.
 
-- **Forensic response disclosure — SHIPPED.** `outcome.response_disclosure` end-to-end (ADR-0012, #819). Spec v0.6.0 + TS + Py shipped in #913; Go SDK + daemon completed in #936 (`EncryptResponse`/`DecryptResponse`, daemon `--response-disclosure` sealing `f.Output`, `obsigna receipt disclose --response`), which also bumped the Go SDK to protocol 0.6.0 / context v3 to match TS/Py. Threat-model note flipped to shipped (#943).
-- **Checkpoint anchoring — CLOSED OUT.** Crypto extraction into `obsigna.dev/sdk/go/checkpoint` (#932) + external-anchor verification wired into the browser verifier (#933) merged; #872 closed — its v1-relevant hardening shipped in #914 (async sink emission, `verify --against-anchor` scaling, cadence tuning), and the v1.5 residue (production-grade sinks, durability/retry spool, git-sink efficiency) folded into #484.
-- **Obsigna brand split + dual-site docs — SHIPPED.** README reframed as Agent Receipts (protocol/spec) vs Obsigna (tools) (#829); docs split into two sites (#830), tooling links → obsigna.dev (#831); SDK/cmd-name alignment + CLI rename to `obsigna receipt <verb>` (#821–#827, #844); browse-link canonicalization `ar` → `obsigna` (#828); SEO + Plausible + Google Search Console (#838–#842); blog-source site retrigger (#854); examples-repo link + dashboard refresh (#874, #903).
-- **ADR-0037 Go vanity-path migration — SHIPPED (completes the previously-flagged gap).** ADR-0037 (#846); full module migration to `obsigna.dev/…` (#922); go-import vanity meta tags + post-deploy liveness check (#912); release gates repointed at the vanity path (#926); `require obsigna.dev/sdk/go v0.22.0` in daemon/hook/mcp-proxy (#927) + collector (#928); integration test moved to the daemon module (#929); dependabot ignores internal modules (#881); dependency allowlist pruned (#931).
-- **Grounded principal / attribution — SHIPPED.** Daemon derives receipt principal from kernel-attested peer uid → `did:user:<login>` (#847); ADR-0038 grounded-principal conformance tier (#895) implemented across SDKs (spec §7.9, #915); attribution blog "Your agents are isolated. Your shared state isn't." (#849, #850); EU AI Act traceability language (#845).
-- **Taxonomy / action classification — SHIPPED.** Taxonomic `action_type` on the emit frame: hook (#896), sdk-py (#897), mcp-proxy (#898); risk primitives extracted into a receipt-free leaf package (#901); hook classifies shell `rm`/`mv`/`cp` so deletes carry a target + real risk (#893); `action.target` resource for non-file actions (#855); failed tool calls receipted via Claude Code `PostToolUseFailure` (#856).
-- **Checkpoint anchoring (feature core) — SHIPPED.** Out-of-band anchor (#871), Flush docstring fix (#873), threat-model update — tail-truncation no longer partial (#889), production hardening (#914). Remaining work tracked as live nodes above.
-- **Verify ergonomics — SHIPPED.** `obsigna receipt verify --json` (#886); `receipt.VerifyRaw` for raw-bytes signature verification (#887); browser-based verifier at `obsigna.dev/verify` (#924).
-- **opencode-plugin @obsigna — SHIPPED.** Graduated 0.1.0 (#869); brand rename of exports (#866); OIDC trusted publishing (#862–#865); sdk-ts `/emitter` subpath export (#867).
-- **Hardening / CI — SHIPPED.** Bound inline plaintext error + `prompt_preview` fields (#894); socket-wait loops break only on ENOENT/ECONNREFUSED (#891); lefthook no longer masks shellcheck failures (#884); release gated on dependency-manifest check pre-publish (#892); npm dependency management + pinned esbuild/dompurify (#875).
-- **Release train.** Umbrella CHANGELOG 0.26.0 → 0.29.0; sdk/go 0.20.0 → 0.23.0; sdk-ts 0.15.0; sdk-py 0.14.0 (PEP 440 `0.14.0a1`). Stamp PRs #848, #859, #904, #905, #916–#920, #925, #930.
+- **Spec 0.7.0 — RELEASED.** v0.6.0 spec backfill; per-role `issuer.type`, §7.10 key custody and JSON-LD context v4 (#1215); ADR-0041 grant validity and scope in the grounded-principal tier, implemented across SDKs (#1231) and finalised with 0.7.0 receipt emission (#1232); cross-SDK grounded-tier corpus of 83 cases with a committed generator (#1238), listed on the conformance page (#1241). The Pages environment now allows `spec-v*` tags.
+- **Releases.** sdk/go 0.25.0, sdk-ts 0.18.0, sdk-py 0.17.0, obsigna 0.32.0, Homebrew formula bumped (homebrew-tap #138). The opencode plugin depends on sdk-ts ^0.18.0 (#1240) but isn't re-released.
+- **Post-quantum migration.** Phase 0 docs (#1213, closes #1208); ADR-0040 accepted (#1212); disclosure docs caveat (#1246, closes #1244); `ROADMAP.md` drops Post 3 (#1245).
+- **Tidy-ups.** Biome configs migrated to 2.6 (#1239); sdk-py ruff strict type-checking imports and GitHub Code Quality findings (#1242).
+- **Interop.** AMEP's reading of the grounded-tier corpus reached 63 of 83 after two mapping corrections (#1207); its outside run continues on #1243.
 
 ---
 
 ## Background — not in the active graph but worth noting
 
+- **Open follow-ups from the 0.7.0 work** — #1216 (verify-event reports `peer_credential` as daemon-attested whatever key signed; includes the key provenance deferred from #1206), #1218 (`TestTwoMCPProxySessionsConcurrent` flakes on macOS), #1220 (ADR-0038 D5 grounded-principal deployment gate).
 - **ADR-0027 opensandbox cluster** (`adr-followup`) — #768 (mTLS provisioning), #770 (`parentChainRef` in daemon IPC), #771 (`incomplete_session` classification), #772 (host relay binary), #773 (in-sandbox AR proxy binary), #774 (upstream native emit hook to OpenSandbox). A coherent follow-on body of work; not yet sequenced into the DAG.
 - **Reliability / storage** — #739 (finish cross-emitter integration coverage), #729 (cross-SDK SQLite WAL parity), #730 (daemon at-rest encryption posture), #731 (content-addressed off-chain payload + GDPR erasure), #762 (export receipt chains as OTLP traces).
-- **Repo hygiene** — #767 (move `hook/` into `integrations/` to complete the grouping).
-- **Blog campaign** — draft PRs #442/#444 pending Otto writing time (also listed under decisions).
+- **Repo hygiene** — #767 (move `hook/` into `integrations/` to complete the grouping); delete merged branches on GitHub (#1212, #1245, #1246); decide whether to keep the `post3-blocker` label.
 
 ---
 
 ## Next farmable (computed)
 
-As of `2026-06-24`: **no farmable code nodes remain** — the active DAG is clear. The next foreground work is the **declare-v1 decision** (above), which is Otto's to make, not an agent task.
+As of `2026-12-05`: **no farmable code nodes.** The next foreground work is Otto's approval of the ADR-0040 §8 spec changes; #1210 becomes farmable once they merge, and #1209 rides the same spec bump.
+
+Small items an agent can pick up meanwhile: retitle #1210, #1218 (flaky macOS test), and the repo-hygiene items above.
 
 The next *bodies* of work, once Otto sequences them, are background clusters that need breaking into nodes first:
-- **v1.5 — regulated-industries readiness:** #482 (RFC 3161 TSA timestamp anchoring — cheap+core, rides on the shipped checkpoint anchor), #483 (key revocation), #484 (production-grade checkpoint sinks + the #872 residue), #492 (regional TSA), #731 (content-addressed payload + GDPR erasure).
+- **v1.5 — regulated-industries readiness:** #482 (RFC 3161 TSA timestamp anchoring), #483 (key revocation), #484 (production-grade checkpoint sinks, also the quantum-durable backstop for pre-migration chains), #492 (regional TSA), #731 (content-addressed payload + GDPR erasure), #1211 (hybrid ML-DSA signing profile).
 - **ADR-0027 opensandbox cluster:** #768/#770–#774.
 - **Reliability / storage:** #739, #729, #730, #762.
 
-Foreground decisions pending Otto: declare v1 (headline), #708 (doc-e2e fleet), the idle drafts (#532/#442/#444), #803 (rebrand leftovers).
+Foreground decisions pending Otto: the ADR-0040 spec changes (headline), declare v1 (after #1209/#1210), #803 (rebrand leftovers).
 
 ---
 
