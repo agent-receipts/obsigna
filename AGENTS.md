@@ -73,7 +73,7 @@ After cloning, no extra setup is required: `go build`, `go test`, and `go vet` f
 
 - Never commit real private keys. Test fixtures use well-known test keys only (see each SDK's test helpers).
 - Never store plaintext secrets in receipts — parameters must be hashed before inclusion.
-- Ed25519 is the only supported signing algorithm. Do not introduce alternative or weaker schemes.
+- Supported signing algorithms are Ed25519, plus the post-quantum hybrid defined in ADR-0040 (RFC 10073 `id-MLDSA65-Ed25519-SHA512`). Do not introduce any other or weaker scheme.
 - Validate all inputs at trust boundaries (function parameters, environment variables, stored data). Crypto code must reject invalid inputs explicitly, not silently degrade.
 - Report vulnerabilities via [GitHub Security Advisories](https://github.com/agent-receipts/obsigna/security/advisories/new), not public issues. See [SECURITY.md](SECURITY.md).
 

@@ -46,7 +46,7 @@ out-of-band anchoring) stay `planned`; the heavy-and-substitutable items
 | Regional TSA support (eIDAS, ICP-Brasil, etc.) — layers on #482 | new ADR needed | #492 | planned |
 | Revocation list format and reference implementation (elevated from v2) | ADR-0019 § O1 | #483 | planned |
 | `CheckpointPublisher` with object-lock reference backend — base checkpoint anchoring shipped (#889); production object-lock sink remains. Also the quantum-durable backstop for pre-migration Ed25519 chains (#32) | ADR-0019 § O2 | #484 | planned |
-| Hybrid Ed25519 + ML-DSA-65 signing profile (post-quantum, epic #32) | ADR-0040 (proposed) | #1211 | planned |
+| Hybrid Ed25519 + ML-DSA-65 signing profile (post-quantum, epic #32) | ADR-0040 | #1211 | planned |
 | Content-addressed payload storage (GDPR erasure) | ADR-0019 § S3 (extends) | #731 | planned |
 | Downloadable conformance test suite (packaged suite extending the base vectors shipped in #474) | ADR-0019 § S1 (extends) | not filed | planned |
 | PKCS#11 / CloudHSM `Signer` adapter | ADR-0018 | #489 | deferred |
@@ -131,8 +131,8 @@ ADR-0001 makes signature algorithm agility a v1 prerequisite. Disclosure envelop
 | Item | ADR | Issue | Status |
 |---|---|---|---|
 | Phase 0 docs — ADR-0001 hash-claim correction, quantum threats in the threat model, `SECURITY.md` reporting line | ADR-0001 | #1208 | in-progress |
-| Hybrid X25519 + ML-KEM-768 HPKE suite for disclosure envelopes; X25519-only suite becomes decrypt-only | ADR-0012, ADR-0040 (proposed) | #1209 | planned |
-| Signature algorithm agility — `proof.type` allow-list, cross-algorithm rotation, one-way downgrade rule, Alloy model extension | ADR-0040 (proposed) | #1210 | planned |
+| Hybrid X25519 + ML-KEM-768 HPKE suite for disclosure envelopes; X25519-only suite becomes decrypt-only | ADR-0012, ADR-0040 | #1209 | planned |
+| Signature algorithm agility — `proof.type` allow-list, cross-algorithm rotation, one-way downgrade rule, Alloy model extension | ADR-0040 | #1210 | planned |
 
 ### Cross-SDK parity
 

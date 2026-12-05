@@ -9,7 +9,7 @@ This is the Agent Receipts monorepo — cryptographically signed audit trails fo
 ## Security
 
 - Flag any real private keys, secrets, or credentials in the diff.
-- Ed25519 is the only supported signing algorithm. Flag any introduction of alternative or weaker schemes.
+- Supported signing algorithms are Ed25519, plus the post-quantum hybrid defined in ADR-0040 (RFC 10073 `id-MLDSA65-Ed25519-SHA512`). Flag any introduction of any other or weaker scheme.
 - Parameters in receipts must be hashed (SHA-256), never stored in plaintext. Flag any plaintext parameter storage.
 - Flag any changes to `.github/workflows/` — these require explicit maintainer review.
 
