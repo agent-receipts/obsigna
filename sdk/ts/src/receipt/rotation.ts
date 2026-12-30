@@ -54,8 +54,7 @@ export function pemToEd25519Raw(pem: string): Buffer {
 }
 
 export type RotationResult =
-	| { ok: true; newKeyPem: string }
-	| { ok: false; error: string };
+	{ ok: true; newKeyPem: string } | { ok: false; error: string };
 
 /**
  * Validate the rotation-event fields of a key_rotated receipt against the
